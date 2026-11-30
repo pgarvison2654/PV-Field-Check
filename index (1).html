@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PV Field Check</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: field instrument, plain and exact; a meter, not a brochure
+   IDEA: the faceplate of a handheld PV tester: one big reading, pass band, then the details
+   PICTURE: the live expected-power number and today's expected-power curve with the pass band
+   COLOUR and TYPE: white / near-black, cell-blue as the one hue, green and red only for pass and check; IBM Plex Sans, tabular figures
+   LAYOUT: one column on a phone; tabs Check, Strings, Setup; reading first, curve second, conditions last */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--panel:light-dark(#f2f4f7,#171b22);--ink:light-dark(#11151b,#e8ecf2);--mut:light-dark(#5b6472,#9aa4b2);--line:light-dark(#d9dee6,#2a313c);--blue:light-dark(#1d4ed8,#6f9bff);--band:light-dark(#dbe6ff,#1c2a4a);--ok:light-dark(#0f7a4a,#4cc98c);--bad:light-dark(#c0341d,#ff7b63);--warn:light-dark(#9a5b00,#f0b24a);--pt:light-dark(#e8590c,#ff922b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+header{padding:14px max(4vw,16px) 0;max-width:760px;margin:auto}
+h1{font-size:24px;line-height:1.1;margin:0;font-weight:700}
+.ver{font-size:13px;color:var(--mut);margin-top:2px}
+nav{display:flex;gap:6px;margin:12px 0 0;border-bottom:1px solid var(--line)}
+nav button{flex:1;font:inherit;font-weight:600;background:none;border:0;border-bottom:3px solid transparent;padding:10px 4px;color:var(--mut);min-height:44px;cursor:pointer}
+nav button[aria-selected=true]{color:var(--ink);border-color:var(--blue)}
+main{max-width:760px;margin:auto;padding:14px max(4vw,16px) 40px}
+section[hidden]{display:none}
+.big{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.big b{font-size:clamp(52px,16vw,84px);line-height:1;font-weight:700;letter-spacing:-.02em}
+.big span{font-size:20px;color:var(--mut)}
+.sub{color:var(--mut);font-size:15px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+label{display:block;font-size:14px;color:var(--mut)}
+input,select,textarea{font:inherit;font-size:16px;width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px}
+input:focus,select:focus,button:focus-visible,textarea:focus{outline:2px solid var(--blue);outline-offset:1px}
+.btn{font:inherit;font-weight:600;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--blue);background:var(--blue);color:#fff;cursor:pointer}
+.btn.ghost{background:none;color:var(--blue)}
+.verdict{border-radius:10px;padding:12px 14px;margin:10px 0;font-weight:600;background:var(--panel)}
+.verdict.ok{background:color-mix(in srgb,var(--ok) 15%,var(--bg));color:var(--ok)}
+.verdict.bad{background:color-mix(in srgb,var(--bad) 14%,var(--bg));color:var(--bad)}
+.verdict.warn{background:color-mix(in srgb,var(--warn) 16%,var(--bg));color:var(--warn)}
+.verdict small{display:block;font-weight:400;color:var(--ink);margin-top:2px;font-size:14px}
+.fig{position:relative;height:250px;margin:8px 0 2px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{font-size:13px;color:var(--mut)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:2px 16px;margin:12px 0;padding:0;list-style:none}
+.facts li{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0;font-size:15px}
+.facts li span{color:var(--mut)}
+.rules{background:var(--panel);border-radius:10px;padding:10px 14px;font-size:15px}
+.rules p{margin:4px 0}
+h2{font-size:18px;margin:22px 0 4px}
+h2:first-child{margin-top:4px}
+.note{font-size:13px;color:var(--mut);margin:4px 0}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:right;padding:6px 4px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:13px;color:var(--mut);font-weight:500}
+td input{min-height:40px;padding:6px;text-align:right;width:76px}
+.flag{font-size:13px;font-weight:600;white-space:normal;text-align:left}
+.flag.bad{color:var(--bad)}.flag.ok{color:var(--ok)}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:10px 0}
+.seg button{flex:1;font:inherit;min-height:44px;border:0;background:none;color:var(--mut);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff;font-weight:600}
+.msg{font-size:14px;color:var(--warn);min-height:1.2em}
+details{margin:10px 0}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:no-preference){.big b{transition:color .3s}}
+.devline{font-size:22px;font-weight:700;margin:8px 0 0;min-height:0}.devline.ok{color:var(--ok)}.devline.warn{color:var(--warn)}.devline.bad{color:var(--bad)}
+.del{font:inherit;min-width:40px;min-height:40px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--bad);cursor:pointer}
+.msg.okmsg{color:var(--mut)}
+.devline.stale{color:var(--mut);font-size:17px;font-weight:500}
+.nowcard{padding:4px 0 8px}.readcard{border:1px solid var(--line);border-radius:12px;padding:14px;margin:6px 0 14px}.readcard .verdict{margin:8px 0}
+</style></head>
+<body>
+<header>
+<h1>PV Field Check</h1>
+<div class="ver">v0.5 beta · clear-sky expected power and string checks · confirm against a hand calculation before you trust it</div>
+<nav role="tablist">
+<button role="tab" id="t-check" aria-selected="true" data-tab="check">Power</button>
+<button role="tab" id="t-str" aria-selected="false" data-tab="str">Strings</button>
+<button role="tab" id="t-setup" aria-selected="false" data-tab="setup">Setup</button>
+</nav>
+</header>
+<main>
+<section id="check">
+<div class="nowcard">
+<div class="sub"><b>Right now</b> · <span id="when"></span></div>
+<div class="big"><b id="expKw">–</b><span id="expLab">kW DC expected</span></div>
+<div class="sub" id="band"></div>
+</div>
+<div class="readcard">
+<h2 style="margin-top:0">Your reading</h2>
+<div id="scopeWrap" hidden style="margin:0 0 8px"><label for="scope">Reading is for</label><select id="scope" style="width:100%"></select></div>
+<div class="row">
+<div><label for="meas">Inverter reading, PV DC (kW)</label><input id="meas" type="number" inputmode="decimal" step="0.01" placeholder="e.g. 4.62"></div>
+<div><label for="measWhen">Reading taken</label><select id="measWhen"><option value="now">Now</option><option value="earlier">Earlier (set date and time)</option></select></div>
+<div id="measTWrap" hidden><label for="measT">Date and time of the reading</label><input id="measT" type="datetime-local"></div>
+</div>
+<div class="msg" id="measTMsg"></div>
+<div id="dev" class="devline"></div>
+<div id="verdict" class="verdict">Enter the PV power the inverter shows.</div>
+<button class="btn" id="logR">Log this reading</button>
+<div class="msg" id="logMsg"></div>
+<p class="note">The reading is judged against the expected power and weather at the time it was taken, not the live number above.</p>
+</div>
+<div class="row" style="margin-bottom:0"><div><label for="viewDay">Day to show</label><input id="viewDay" type="date"></div><button class="btn ghost" id="viewToday" style="align-self:end">Today</button></div>
+<p class="note" id="viewNote"></p>
+<div class="fig"><svg id="chart" role="img" aria-label="Expected PV power through the day"></svg></div>
+<div class="legend">Blue line: expected kW (clear sky). Dark band: ±5% pass. Light band: ±10%. Dashed: inverter limit. Orange dots: your logged readings. Orange ring: a reading typed but not yet logged.</div>
+<h2>Readings logged on this day</h2>
+<p class="note">Type the reading, check the percent, then tap "Log this reading". Only logged readings are plotted and go in the report; ✕ deletes one.</p>
+<div id="ravg" class="devline"></div>
+<p class="note" id="rsum"></p>
+<div id="rlist"></div>
+<button class="btn ghost" id="clearR" hidden>Clear today's readings</button>
+<h2>Commissioning report</h2>
+<p class="note">Site, array, module, losses, weather, today's readings with errors and the session average, and any string readings.</p>
+<div class="row"><button class="btn" id="expTxt">Download report</button><button class="btn ghost" id="expCsv">Download readings (CSV)</button><button class="btn ghost" id="expCopy">Copy report</button></div>
+<div class="msg" id="expMsg"></div>
+<textarea id="expBox" rows="12" hidden aria-label="Report text" style="font-family:ui-monospace,monospace;font-size:13px"></textarea>
+<ul class="facts" id="facts"></ul>
+<div class="rules">
+<p><b>Before you read the meter</b></p>
+<p>Clear sky: no cloud within 3–4 fist-widths of the sun, and no milky haze or thin cirrus.</p>
+<p>Array fully loaded: exporting to the grid, or batteries low enough to take all of it.</p>
+<p>Reading steady within 2% for 5 minutes. Array clean and dry, no shade on any module.</p>
+<p>Within 5%: pass. 5 to 10%: look closer, a whole string can hide in that gap. Over 10%: find the cause.</p>
+</div>
+</section>
+
+<section id="str" hidden>
+<div class="seg" role="group" aria-label="Test type">
+<button id="m-voc" aria-pressed="true">Open circuit (Voc)</button>
+<button id="m-load" aria-pressed="false">Loaded (V and W)</button>
+</div>
+<p class="sub" id="strFrom"></p>
+<div class="row">
+<div><label for="strWhen">Readings taken</label><select id="strWhen"><option value="now">Now (as I type them)</option><option value="earlier">Earlier (set date and time)</option></select></div>
+<div id="strTWrap" hidden><label for="strT">Date and time the readings were taken</label><input id="strT" type="datetime-local"></div>
+</div>
+<div class="sub" id="strExp"></div>
+<div class="scroll"><table id="strTbl"></table></div>
+<p class="msg" id="strSpan"></p>
+<div class="row"><button class="btn" id="logS">Log this set</button><button class="btn ghost" id="clearS">Clear for a new set</button></div>
+<div class="msg" id="strLogMsg"></div>
+<p class="note" id="strNote"></p>
+<h2>String sets logged today</h2>
+<div id="strLog" class="scroll"></div>
+<div class="rules">
+<p><b>Rules</b></p>
+<p>Read every input within a minute of each other, under a steady sky. Cloud edges moving through make the comparison useless.</p>
+<p>Compare inputs to each other first: same modules, same sun, so they should match.</p>
+<p>Any string more than 5 V low: suspect a shorted bypass diode (about a third of one module). Cover one module at a time with its packing cardboard: the module that changes nothing is the bad one.</p>
+<p>Current per string more than 5% low: rule out shade, dirt and orientation first. Voltage checks do not need a perfect sky; current checks do.</p>
+</div>
+</section>
+
+<section id="setup" hidden>
+<h2>Site and time</h2>
+<p class="sub" id="siteLine"></p>
+<button class="btn ghost" id="gps">Use phone GPS</button>
+<div class="msg" id="gpsMsg"></div>
+<details id="siteEdit"><summary>Edit location or time by hand</summary>
+<div class="row">
+<div><label for="s-lat">Latitude</label><input id="s-lat" data-k="site.lat" type="number" inputmode="decimal" step="0.0001"></div>
+<div><label for="s-lon">Longitude (west is minus)</label><input id="s-lon" data-k="site.lon" type="number" inputmode="decimal" step="0.0001"></div>
+<div><label for="s-elev">Elevation (ft)</label><input id="s-elev" data-k="site.elevFt" type="number" inputmode="decimal"></div>
+</div>
+<div class="row">
+<div><label for="s-time">Time</label><select id="s-time" data-k="time.mode"><option value="now">Now (phone clock)</option><option value="set">Set a time</option></select></div>
+<div><label for="s-at">Date and time (to check an older reading)</label><input id="s-at" data-k="time.at" type="datetime-local"></div>
+</div>
+</details>
+
+<h2>Array: one row per inverter input</h2>
+<p class="note">One row for each MPPT input. Strings on the same input must match: same module, same count, same tilt and azimuth.</p>
+<div id="grpList"></div>
+<div class="row"><button class="btn ghost" id="grpAdd">Add an input (copies the last row)</button></div>
+<p class="sub" id="grpSum"></p>
+<div class="row"><div><label for="sensRow">Phone tilt and azimuth readings go to</label><select id="sensRow"></select></div></div>
+<div class="row">
+<button class="btn ghost" id="sensTilt">Read tilt from phone</button>
+<button class="btn ghost" id="sensAz">Read azimuth from phone</button>
+</div>
+<div class="msg" id="sensMsg"></div>
+<p class="note"><b>Tilt:</b> lay the phone flat on a module, top edge pointing up the slope. <b>Azimuth:</b> stand 20 ft or more in front of the array, away from the steel, hold the phone flat with its top edge lined up with the side of the array, pointing up the slope.</p>
+<details><summary>Compass correction</summary>
+<div class="row"><div><label for="s-dec">Declination (° , west is minus; 0 if the phone reports true north)</label><input id="s-dec" data-k="site.decl" type="number" inputmode="decimal" step="0.1"></div></div>
+</details>
+
+<h2>Inverters</h2>
+<p class="note">One line for each inverter number used in the input rows above.</p>
+<div id="invList"></div>
+<p class="note" id="invNote"></p>
+
+<h2>Modules</h2>
+<p class="note">Pick a module to see or edit it. The rows above choose from this list; editing a saved module changes it on every row that uses it.</p>
+<div class="row">
+<div><label for="m-pick">Model</label><select id="m-pick"></select></div>
+<div id="newWrap" hidden><label for="m-name">New model name</label><input id="m-name" type="text"></div>
+</div>
+<div class="row">
+<div><label for="m-p">Pmax (W)</label><input id="m-p" data-k="mod.pmax" type="number" inputmode="decimal"></div>
+<div><label for="m-voc">Voc (V)</label><input id="m-voc" data-k="mod.voc" type="number" inputmode="decimal" step="0.01"></div>
+<div><label for="m-isc">Isc (A)</label><input id="m-isc" data-k="mod.isc" type="number" inputmode="decimal" step="0.01"></div>
+<div><label for="m-vmp">Vmp (V)</label><input id="m-vmp" data-k="mod.vmp" type="number" inputmode="decimal" step="0.01"></div>
+<div><label for="m-imp">Imp (A)</label><input id="m-imp" data-k="mod.imp" type="number" inputmode="decimal" step="0.01"></div>
+<div><label for="m-g">Pmax temp. coeff. (%/°C)</label><input id="m-g" data-k="mod.gamma" type="number" inputmode="decimal" step="0.01"></div>
+<div><label for="m-bv">Voc temp. coeff. (%/°C)</label><input id="m-bv" data-k="mod.bvoc" type="number" inputmode="decimal" step="0.01"></div>
+<div><label for="m-ai">Isc temp. coeff. (%/°C)</label><input id="m-ai" data-k="mod.aisc" type="number" inputmode="decimal" step="0.001"></div>
+<div><label for="m-c">Cells in series (half-cut: half the count)</label><input id="m-c" data-k="mod.cells" type="number" inputmode="numeric"></div>
+<div><label for="m-bf">Bifacial</label><select id="m-bf" data-k="mod.bifacial"><option value="no">No</option><option value="yes">Yes</option></select></div>
+<div id="bifWrap"><label for="b-f">Bifaciality (datasheet, e.g. 0.70)</label><input id="b-f" data-k="mod.bif" type="number" inputmode="decimal" step="0.05"></div>
+</div>
+<div class="row"><button class="btn ghost" id="modSave">Save this module to the list</button><button class="btn ghost" id="modDel">Remove from the list</button></div>
+<div class="msg" id="modMsg"></div>
+
+<h2>Ground</h2>
+<div class="row">
+<div><label for="b-alb">Ground reflectance (albedo)</label><select id="b-alb" data-k="arr.alb"><option value="0.15">Dark soil, gravel 0.15</option><option value="0.2">Grass 0.20</option><option value="0.25">Dry grass, light gravel 0.25</option><option value="0.6">Fresh snow 0.60</option></select></div>
+</div>
+<p class="note">Sets the ground light reaching the front of every module, and the back of bifacial ones (typical rows about 6 ft deep, 2 ft off the ground; roof mounts get no rear gain).</p>
+
+<h2>Weather and sky</h2>
+<button class="btn ghost" id="wx">Refresh weather now</button>
+<div class="msg" id="wxMsg"></div>
+<div class="row">
+<div><label for="w-t">Air temperature (°F)</label><input id="w-t" data-k="wx.tF" type="number" inputmode="decimal"></div>
+<div><label for="w-w">Wind (mph)</label><input id="w-w" data-k="wx.mph" type="number" inputmode="decimal"></div>
+<div><label for="w-b">Module back temp. (°F, optional)</label><input id="w-b" data-k="wx.backF" type="number" inputmode="decimal" placeholder="blank = use air and wind"></div>
+<div><label for="w-pw">Water vapor (cm, optional)</label><input id="w-pw" data-k="wx.pwcm" type="number" inputmode="decimal" step="0.1" placeholder="blank = month average"></div>
+<div><label for="w-a">Haze</label><select id="w-a" data-k="wx.haze"><option value="auto">Typical for the month</option><option value="0.03">Crisp, deep blue 0.03</option><option value="0.08">Normal 0.08</option><option value="0.15">Milky, hazy 0.15</option></select></div>
+</div>
+<p class="note" id="climNote"></p>
+<p class="note">Weather pulls by itself when the page opens and every 15 minutes while it stays open; "Refresh weather now" forces a pull. Pulled values are good for 3 hours. It also saves a year of monthly haze and water vapor for the site, used when the phone has no signal. Until then the month values are Galax's.</p>
+
+<h2>System losses (PVWatts)</h2>
+<p class="note">Same items and defaults as PVWatts. Shading, snow and availability are left out: the check is only done on a clean, unshaded, running array.</p>
+<div class="row">
+<div><label for="l-s">Soiling (%)</label><input id="l-s" data-k="loss.soiling" type="number" inputmode="decimal" step="0.1"></div>
+<div><label for="l-m">Mismatch (%)</label><input id="l-m" data-k="loss.mismatch" type="number" inputmode="decimal" step="0.1"></div>
+<div><label for="l-w">Wiring (%)</label><input id="l-w" data-k="loss.wiring" type="number" inputmode="decimal" step="0.1"></div>
+<div><label for="l-c">Connections (%)</label><input id="l-c" data-k="loss.conn" type="number" inputmode="decimal" step="0.1"></div>
+<div><label for="l-l">Light-Induced Degradation (%)</label><input id="l-l" data-k="loss.lid" type="number" inputmode="decimal" step="0.1"></div>
+<div><label for="l-n">Nameplate Rating (%)</label><input id="l-n" data-k="loss.nameplate" type="number" inputmode="decimal" step="0.1"></div>
+<div><label for="l-a">Age (%)</label><input id="l-a" data-k="loss.age" type="number" inputmode="decimal" step="0.1"></div>
+</div>
+<p class="note" id="lossTot"></p>
+<p class="msg" id="lossWarn"></p>
+<button class="btn ghost" id="lossDef">Reset to PVWatts defaults</button>
+
+<details><summary>Save, share or reset this setup</summary>
+<p class="note">Setup and the module list are kept on this phone only. To move them to another phone, copy them here and paste them there.</p>
+<textarea id="io" rows="4" aria-label="Setup text"></textarea>
+<div class="row"><button class="btn ghost" id="cp">Copy setup</button><button class="btn ghost" id="ld">Load pasted setup</button><button class="btn ghost" id="rs">Reset to example</button></div>
+<div class="msg" id="ioMsg"></div>
+</details>
+<p class="note">Example setup: 12 × 420 W bifacial, 2 strings of 6, ground mount, 30° tilt, 150° azimuth. The 420 W values are typical, not from a specific datasheet.</p>
+</section>
+</main>
+<script>
+// PV field-check engine: clear-sky expected power for a PV array at any time.
+// Physics: NOAA solar position, Simplified Solis clear sky (Ineichen 2008),
+// Perez 1990 transposition, physical IAM (De Soto) with Marion-style diffuse
+// integration, 2D view-factor rear irradiance for bifacial rows, SAPM cell temperature.
+const PVE = (() => {
+  const D = Math.PI / 180, cosd = a => Math.cos(a * D), sind = a => Math.sin(a * D);
+
+  // ---- Solar position (NOAA spreadsheet algorithm) ----
+  function sunPos(ms, lat, lon) {
+    const jd = ms / 86400000 + 2440587.5, jc = (jd - 2451545) / 36525;
+    const L0 = (280.46646 + jc * (36000.76983 + jc * 0.0003032)) % 360;
+    const M = 357.52911 + jc * (35999.05029 - 0.0001537 * jc);
+    const e = 0.016708634 - jc * (0.000042037 + 0.0000001267 * jc);
+    const C = sind(M) * (1.914602 - jc * (0.004817 + 0.000014 * jc)) + sind(2 * M) * (0.019993 - 0.000101 * jc) + sind(3 * M) * 0.000289;
+    const tl = L0 + C, om = 125.04 - 1934.136 * jc, lam = tl - 0.00569 - 0.00478 * sind(om);
+    const eps0 = 23 + (26 + (21.448 - jc * (46.815 + jc * (0.00059 - jc * 0.001813))) / 60) / 60, eps = eps0 + 0.00256 * cosd(om);
+    const dec = Math.asin(sind(eps) * sind(lam)) / D;
+    const y = Math.tan(eps / 2 * D) ** 2;
+    const eot = 4 / D * (y * sind(2 * L0) - 2 * e * sind(M) + 4 * e * y * sind(M) * cosd(2 * L0) - 0.5 * y * y * sind(4 * L0) - 1.25 * e * e * sind(2 * M));
+    const dayMin = ((ms / 60000) % 1440 + 1440) % 1440;
+    let tst = (dayMin + eot + 4 * lon) % 1440; if (tst < 0) tst += 1440;
+    let ha = tst / 4 - 180;
+    const cz = sind(lat) * sind(dec) + cosd(lat) * cosd(dec) * cosd(ha);
+    const zen = Math.acos(Math.max(-1, Math.min(1, cz))) / D, el = 90 - zen;
+    let r; // refraction (NOAA)
+    if (el > 85) r = 0; else { const te = Math.tan(el * D);
+      r = el > 5 ? 58.1 / te - 0.07 / te ** 3 + 0.000086 / te ** 5 : el > -0.575 ? 1735 + el * (-518.2 + el * (103.4 + el * (-12.79 + el * 0.711))) : -20.772 / te; r /= 3600; }
+    let az;
+    const s = sind(zen);
+    if (s < 1e-9) az = 180; else {
+      const ca = (sind(lat) * cz - sind(dec)) / (cosd(lat) * s);
+      const a = Math.acos(Math.max(-1, Math.min(1, ca))) / D;
+      az = ha > 0 ? (a + 180) % 360 : (540 - a) % 360;
+    }
+    // solar noon (UTC minutes of that day)
+    const noonUTC = 720 - 4 * lon - eot;
+    return { zen: zen - r, el: el + r, az, dec, eot, noonUTC };
+  }
+
+  const doy = ms => { const d = new Date(ms); return Math.floor((ms - Date.UTC(d.getUTCFullYear(), 0, 1)) / 86400000) + 1; };
+  function extra(ms) { // Spencer, solar constant 1366.1
+    const b = 2 * Math.PI * (doy(ms) - 1) / 365;
+    return 1366.1 * (1.00011 + 0.034221 * Math.cos(b) + 0.00128 * Math.sin(b) + 0.000719 * Math.cos(2 * b) + 0.000077 * Math.sin(2 * b));
+  }
+  const pressure = elev => 100 * ((44331.514 - elev) / 11880.516) ** (1 / 0.1902632);
+  const airmassRel = zen => zen >= 90 ? NaN : 1 / (cosd(zen) + 0.50572 * (6.07995 + 90 - zen) ** -1.6364);
+
+  // ---- Simplified Solis ----
+  function solis(elApp, aod, w, p, i0) {
+    w = Math.max(w, 0.2); const lp = Math.log(p / 101325), lw = Math.log(w);
+    const i0p = i0 * (0.12 * w ** 0.56 * aod * aod + 0.97 * w ** 0.032 * aod + 1.08 * w ** 0.0051 + 0.071 * lp);
+    const taub = (1.82 + 0.056 * lw + 0.0071 * lw * lw) * aod + 0.33 + 0.045 * lw + 0.0096 * lw * lw + (0.0089 * w + 0.13) * lp;
+    const b = (0.00925 * aod * aod + 0.0148 * aod - 0.0172) * lw + (-0.7565 * aod * aod + 0.5057 * aod + 0.4557);
+    const taug = (1.24 + 0.047 * lw + 0.0061 * lw * lw) * aod + 0.27 + 0.043 * lw + 0.009 * lw * lw + (0.0079 * w + 0.1) * lp;
+    const g = -0.0147 * lw - 0.3079 * aod * aod + 0.2846 * aod + 0.3798;
+    const lo = aod < 0.05;
+    const t4 = lo ? 86 * w - 13800 : -0.21 * w + 11.6, t3 = lo ? -3.11 * w + 79.4 : 0.27 * w - 20.7,
+      t2 = lo ? -0.23 * w + 74.8 : -0.134 * w + 15.5, t1 = lo ? 0.092 * w - 8.86 : 0.0554 * w - 5.71,
+      t0 = lo ? 0.0042 * w + 3.12 : 0.0057 * w + 2.94, tp = lo ? -0.83 * (1 + aod) ** -17.2 : -0.71 * (1 + aod) ** -15;
+    const taud = t4 * aod ** 4 + t3 * aod ** 3 + t2 * aod * aod + t1 * aod + t0 + tp * lp;
+    const d = -0.337 * aod * aod + 0.63 * aod + 0.116 + lp / (18 + 152 * aod);
+    const se = Math.max(1e-30, sind(elApp));
+    if (elApp <= 0) return { ghi: 0, dni: 0, dhi: 0 };
+    return { dni: i0p * Math.exp(-taub / se ** b), ghi: i0p * Math.exp(-taug / se ** g) * se, dhi: i0p * Math.exp(-taud / se ** d) };
+  }
+
+  // ---- Perez 1990 (allsitescomposite1990) ----
+  const PZ = [[-0.008, 0.588, -0.062, -0.06, 0.072, -0.022], [0.13, 0.683, -0.151, -0.019, 0.066, -0.029], [0.33, 0.487, -0.221, 0.055, -0.064, -0.026], [0.568, 0.187, -0.295, 0.109, -0.152, -0.014], [0.873, -0.392, -0.362, 0.226, -0.462, 0.001], [1.132, -1.237, -0.412, 0.288, -0.823, 0.056], [1.06, -1.6, -0.359, 0.264, -1.127, 0.131], [0.678, -0.327, -0.25, 0.156, -1.377, 0.251]];
+  const EB = [1.065, 1.23, 1.5, 1.95, 2.8, 4.5, 6.2];
+  function perez(tilt, cosAoi, zen, dhi, dni, i0, am) {
+    if (dhi <= 0 || !(am > 0)) return { iso: 0, cs: 0, hz: 0 };
+    const z = zen * D, k = 1.041;
+    const eps = ((dhi + dni) / dhi + k * z ** 3) / (1 + k * z ** 3);
+    let bin = 0; while (bin < 7 && eps >= EB[bin]) bin++;
+    const c = PZ[bin], delta = dhi * am / i0;
+    const F1 = Math.max(0, c[0] + c[1] * delta + c[2] * z), F2 = c[3] + c[4] * delta + c[5] * z;
+    const A = Math.max(cosAoi, 0), B = Math.max(cosd(zen), cosd(85));
+    return { iso: dhi * 0.5 * (1 - F1) * (1 + cosd(tilt)), cs: dhi * F1 * A / B, hz: dhi * F2 * sind(tilt) };
+  }
+
+  // ---- IAM: physical (De Soto) and diffuse integration ----
+  function iamPhys(aoi, n = 1.526, K = 4, L = 0.002) {
+    if (aoi >= 90) return 0;
+    const t = th => { if (th < 1e-6) th = 1e-6; const r = Math.asin(Math.sin(th) / n);
+      return Math.exp(-K * L / Math.cos(r)) * (1 - 0.5 * (Math.sin(r - th) ** 2 / Math.sin(r + th) ** 2 + Math.tan(r - th) ** 2 / Math.tan(r + th) ** 2)); };
+    return t(aoi * D) / t(1e-6);
+  }
+  const diffCache = {};
+  function iamDiffuse(tilt) { // isotropic sky and ground regions, integrated over the visible hemisphere
+    const key = Math.round(tilt * 10); if (diffCache[key]) return diffCache[key];
+    let sn = 0, sd = 0, gn = 0, gd = 0; const N = 90;
+    const nz = cosd(tilt), nx = sind(tilt);
+    for (let i = 0; i < N; i++) { const th = (i + 0.5) * 90 / N; // angle from module normal
+      for (let j = 0; j < 2 * N; j++) { const ph = (j + 0.5) * 180 / N;
+        const w = cosd(th) * sind(th); // projected solid angle weight
+        // direction in world frame: rotate (sinθcosφ, sinθsinφ, cosθ) by tilt about y
+        const lx = sind(th) * cosd(ph), lz = cosd(th);
+        const wz = lz * nz - lx * nx; // world z of direction
+        const f = iamPhys(th) * w;
+        if (wz >= 0) { sn += f; sd += w; } else { gn += f; gd += w; }
+      } }
+    return (diffCache[key] = { sky: sn / sd, ground: gd > 0 ? gn / gd : 0 });
+  }
+
+  // ---- Rear irradiance: 2D rows, numeric view factors (infinite rows) ----
+  // Geometry in the vertical plane through the module normal. Rows of slant length L,
+  // pitch P, centre height h, tilt b. Row k occupies x in [kP - Lc/2, kP + Lc/2].
+  function rear(tilt, saz, zen, az, ghi, dni, dhi, alb, gcr, hC, L) {
+    if (tilt < 0.5) return 0;
+    const b = tilt * D, P = L / gcr, Lc = L * Math.cos(b), Ls = L * Math.sin(b);
+    // row k: lower (front) edge at (kP + Lc/2, hC - Ls/2), upper edge at (kP - Lc/2, hC + Ls/2); front faces +x
+    const rows = gcr > 0.02 ? [-3, -2, -1, 0, 1, 2, 3] : [0];
+    const segs = rows.map(k => [k * P + Lc / 2, hC - Ls / 2, k * P - Lc / 2, hC + Ls / 2]);
+    // sun profile: component of sun direction in plane
+    const sx = sind(zen) * cosd(az - saz), sz = cosd(zen);
+    const sunUp = zen < 90;
+    const hit = (ox, oz, dx, dz, skip) => { // nearest row intersection distance
+      let best = Infinity;
+      for (let i = 0; i < segs.length; i++) { if (i === skip) continue; const [x1, z1, x2, z2] = segs[i];
+        const ex = x2 - x1, ez = z2 - z1, den = dx * ez - dz * ex; if (Math.abs(den) < 1e-12) continue;
+        const t = ((x1 - ox) * ez - (z1 - oz) * ex) / den, u = ((x1 - ox) * dz - (z1 - oz) * dx) / den;
+        if (t > 1e-9 && u >= 0 && u <= 1 && t < best) best = t; }
+      return best; };
+    // ground irradiance at x (periodic)
+    const NA = 120;
+    const ground = x => {
+      let beam = 0;
+      if (sunUp && sz > 0 && hit(x, 0, sx, sz, -1) === Infinity) beam = dni * sz;
+      let sky = 0; // 2D sky view factor from horizontal point
+      for (let i = 0; i < NA; i++) { const a = (-90 + (i + 0.5) * 180 / NA); const dx = sind(a), dz = cosd(a);
+        if (hit(x, 0, dx, dz, -1) === Infinity) sky += cosd(a) * (180 / NA) * D / 2; }
+      return beam + dhi * sky; };
+    // ground samples over one pitch (centre row's period), mapped periodically
+    // ground irradiance cached on a 5 cm grid; periodic for row fields, direct for a single row
+    const gC = new Map(), periodic = gcr > 0.02, dq = Math.max(0.05, L / 40);
+    const groundAt = x => { if (periodic) x = ((x + P / 2) % P + P) % P - P / 2;
+      if (!periodic && Math.abs(x) > 60 * L) return dni * Math.max(0, sz) + dhi; // far field: open ground
+      const k = Math.round(x / dq); let v = gC.get(k); if (v === undefined) { v = ground(k * dq); gC.set(k, v); } return v; };
+    // rear normal of centre row: front normal is (sin b, cos b) in (x,z); rear = (-sin b, -cos b)
+    const nx = -Math.sin(b), nz = -Math.cos(b);
+    const ci = segs.length >> 1, [ax, azz, bx, bzz] = segs[ci];
+    let tot = 0; const NS = 9, NR = 120;
+    for (let s = 0; s < NS; s++) { const f = (s + 0.5) / NS, ox = ax + (bx - ax) * f + nx * 1e-6, oz = azz + (bzz - azz) * f + nz * 1e-6;
+      let E = 0;
+      for (let i = 0; i < NR; i++) { const a = -90 + (i + 0.5) * 180 / NR; // angle from rear normal
+        const c = Math.cos(a * D), sA = Math.sin(a * D); const dx = nx * c - nz * sA, dz = nz * c + nx * sA;
+        const w = c * (180 / NR) * D / 2;
+        if (hit(ox, oz, dx, dz, ci) < Infinity) continue; // blocked by another row (dark)
+        if (dz < 0) { const t = -oz / dz; E += w * alb * groundAt(ox + t * dx); } else E += w * dhi;
+      }
+      // beam on rear (sun behind the plane, not blocked)
+      const cr = sunUp ? -(sind(tilt) * sind(zen) * cosd(az - saz) + cosd(tilt) * sz) : 0;
+      if (cr > 0 && hit(ox, oz, sx, sz, ci) === Infinity) E += dni * cr;
+      tot += E / NS; }
+    return tot;
+  }
+
+  // ---- Cell temperature, SAPM ----
+  const SAPM = { open: [-3.56, -0.075, 3], roof: [-2.81, -0.0455, 0] };
+  const cellT = (poa, ta, ws, m) => { const [a, b, dT] = SAPM[m]; const tm = poa * Math.exp(a + b * ws) + ta; return tm + poa / 1000 * dT; };
+
+  // ---- Main: expected array output at time ms ----
+  // a: {lat, lon, elev, tilt, az, aod, pw, alb, tair, wind, mount:'open'|'roof',
+  //     kw, gamma (%/C), loss (fraction), bif (0 = monofacial), gcr, hC, L}
+  function expected(ms, a) {
+    const sp = sunPos(ms, a.lat, a.lon), i0 = extra(ms), p = pressure(a.elev);
+    const cs = solis(sp.el, a.aod, a.pw, p, i0);
+    if (sp.el <= 0) return { sp, cs, poa: 0, eff: 0, rearE: 0, tc: a.tair, pdc: 0, aoi: 90 };
+    const cosAoi = cosd(a.tilt) * cosd(sp.zen) + sind(a.tilt) * sind(sp.zen) * cosd(sp.az - a.az);
+    const aoi = Math.acos(Math.max(-1, Math.min(1, cosAoi))) / D;
+    const am = airmassRel(sp.zen);
+    const pz = perez(a.tilt, cosAoi, sp.zen, cs.dhi, cs.dni, i0, am);
+    const beam = Math.max(0, cs.dni * cosAoi), gnd = cs.ghi * a.alb * (1 - cosd(a.tilt)) / 2;
+    const sky = Math.max(0, pz.iso + pz.cs + pz.hz);
+    const poa = beam + sky + gnd;
+    const di = iamDiffuse(a.tilt);
+    const eff = beam * iamPhys(aoi) + pz.cs * iamPhys(aoi) + (pz.iso + pz.hz) * di.sky + gnd * di.ground;
+    const rearE = a.bif > 0 ? rear(a.tilt, a.az, sp.zen, sp.az, cs.ghi, cs.dni, cs.dhi, a.alb, a.gcr, a.hC, a.L) : 0;
+    const tc = (a.tmod != null && isFinite(a.tmod)) ? a.tmod + poa / 1000 * SAPM[a.mount][2] : cellT(poa, a.tair, a.wind, a.mount);
+    const g = eff + a.bif * (1 - (a.rearBlock || 0)) * rearE;
+    const pdc = a.kw * g / 1000 * (1 + a.gamma / 100 * (tc - 25)) * (1 - a.loss);
+    return { sp, cs, poa, eff, rearE, g, tc, pdc, aoi };
+  }
+
+  // Module / string electrical estimates (single-diode-free, datasheet scaling)
+  function stringV(mod, nSer, g, tc) {
+    const vt = 1.38065e-23 * (tc + 273.15) / 1.602177e-19, ns = mod.cells || 72, n = 1.2;
+    const lg = g > 1 ? Math.log(g / 1000) : -7;
+    const voc = nSer * (mod.voc * (1 + mod.bvoc / 100 * (tc - 25)) + ns * n * vt * lg);
+    const vmp = nSer * (mod.vmp * (1 + mod.bvoc / 100 * (tc - 25)) + ns * n * vt * lg);
+    const imp = mod.imp * g / 1000 * (1 + mod.aisc / 100 * (tc - 25));
+    const isc = mod.isc * g / 1000 * (1 + mod.aisc / 100 * (tc - 25));
+    return { voc, vmp, imp, isc };
+  }
+
+  return { sunPos, extra, pressure, airmassRel, solis, perez, iamPhys, iamDiffuse, rear, cellT, expected, stringV };
+})();
+
+
+{
+const $ = id => document.getElementById(id);
+const EX420 = { name: 'Example 420 W bifacial', pmax: 420, voc: 38.6, isc: 13.85, vmp: 32.2, imp: 13.05, gamma: -0.30, bvoc: -0.25, aisc: 0.046, cells: 54, bifacial: 'yes', bif: 0.7 };
+const ZN450 = { name: 'ZNShine ZXM6-NHLDD144-450/M', pmax: 450, voc: 50.5, isc: 11.58, vmp: 42.1, imp: 10.69, gamma: -0.36, bvoc: -0.29, aisc: 0.05, cells: 72, bifacial: 'yes', bif: 0.7 };
+const DEF = {
+  site: { lat: 36.6436, lon: -80.8749, elevFt: 2395, decl: 0, src: 'Galax default' },
+  time: { mode: 'now', at: '' },
+  arr: { tilt: 30, az: 150, mount: 'open', nSer: 6, nStr: 2, alb: '0.2' },
+  mod: Object.assign({}, EX420),
+  mods: { [EX420.name]: EX420, [ZN450.name]: ZN450 },
+  inv: { ac: 5, eff: 96.5 }, invs: {}, invMode: 'each', scope: 'all', invTot: { ac: '', eff: 96.5 },
+  wx: { tF: 50, mph: 5, backF: '', haze: 'auto', pwcm: '', at: 0, pwFetched: false },
+  clim: null,
+  loss: { soiling: 2, mismatch: 2, wiring: 2, conn: 0.5, lid: 1.5, nameplate: 1, age: 0 },
+  groups: [{ inv: 1, mppt: 1, n: 2, ns: 6, mod: EX420.name, tilt: 30, az: 150, mount: 'open' }], sensRow: 'all',
+  meas: '', readings: [], strLog: [], strMode: 'voc', strV: {}, strL: {}
+};
+const AOD = [0.04, 0.06, 0.07, 0.10, 0.11, 0.17, 0.17, 0.14, 0.10, 0.05, 0.04, 0.04];
+const PW = [0.9, 0.9, 1.1, 1.5, 2.1, 2.8, 3.2, 3.1, 2.6, 1.7, 1.2, 1.0];
+const KEY = 'pvfieldcheck.v1';
+const clone = o => JSON.parse(JSON.stringify(o));
+const merge = (d, s) => { for (const k in s) { if (d[k] && typeof d[k] === 'object' && !Array.isArray(d[k]) && s[k] && typeof s[k] === 'object' && k !== 'mods') merge(d[k], s[k]); else d[k] = s[k]; } return d; };
+let S = clone(DEF);
+try { const s = localStorage.getItem(KEY); if (s) S = merge(clone(DEF), JSON.parse(s)); } catch (e) {}
+// migrate v0.1 setups
+if (S.inv.limit != null && S.inv.ac == null) { S.inv.ac = +(S.inv.limit * 0.965).toFixed(1); S.inv.eff = 96.5; }
+delete S.inv.limit;
+if (S.arr.bif != null) { S.mod.bif = S.arr.bif; S.mod.bifacial = +S.arr.bif > 0 ? 'yes' : 'no'; delete S.arr.bif; }
+if (!S.mod.bifacial) S.mod.bifacial = 'yes';
+if (!Array.isArray(S.readings)) S.readings = [];
+if (!Array.isArray(S.strLog)) S.strLog = [];
+if (!S.mods || !Object.keys(S.mods).length) S.mods = clone(DEF.mods);
+if (String(S.wx.haze).startsWith('m') === false && !['auto', '0.03', '0.08', '0.15'].includes(String(S.wx.haze))) S.wx.haze = 'auto';
+// v0.5: one row per inverter input (MPPT). Build rows from a v0.4 setup the first time.
+function migrate() {
+  if (!S.mods || !Object.keys(S.mods).length) S.mods = clone(DEF.mods);
+  if (S.mod && S.mod.name && !S.mods[S.mod.name]) S.mods[S.mod.name] = clone(S.mod);
+  if (!S.strV || typeof S.strV !== 'object' || Array.isArray(S.strV)) S.strV = {};
+  if (!S.strL || typeof S.strL !== 'object' || Array.isArray(S.strL)) S.strL = {};
+  if (Array.isArray(S.groups) && S.groups.length && !S._v04) return;
+  const A = S.arr || {}, base = { ns: +A.nSer || 1, mod: S.mod.name, tilt: +A.tilt || 0, az: +A.az || 180, mount: A.mount || 'open' };
+  const ni = Math.max(1, Math.round(+S.strInv || 1)), np = Math.max(1, Math.round(+S.strPer || 1)), st = Array.isArray(S.str) ? S.str : [];
+  const ks = []; for (let k = 0; k < ni * np; k++) ks.push(Math.max(1, +(st[k] && st[k].k) || 1));
+  const tot = Math.round(+A.nStr || 1);
+  S.groups = ks.reduce((a, b) => a + b, 0) === tot && ni * np > 1
+    ? ks.map((n, k) => Object.assign({ inv: Math.floor(k / np) + 1, mppt: k % np + 1, n }, base))
+    : [Object.assign({ inv: 1, mppt: 1, n: tot }, base)];
+  delete S._v04; delete S.str; delete S.strInv; delete S.strPer; delete S.strN;
+}
+if (!Array.isArray(S.groups) || S.str !== undefined || S.strInv !== undefined) S._v04 = true;
+try { const raw = JSON.parse(localStorage.getItem('pvfieldcheck.v1') || '{}'); if (!raw.groups) S._v04 = true; } catch (e) {}
+migrate();
+const modOf = g => S.mods[g.mod] || S.mod;
+const totalKw = () => S.groups.reduce((t, g) => t + (num(modOf(g).pmax) || 0) * (num(g.ns) || 0) * (num(g.n) || 0), 0) / 1000;
+const grpLab = (g, short) => (S.groups.some(x => +x.inv !== 1) ? `Inv ${g.inv} ` : '') + `MPPT ${g.mppt}`;
+const save = () => { S._t = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const get = p => p.split('.').reduce((o, k) => o == null ? o : o[k], S);
+const set = (p, v) => { const ks = p.split('.'), l = ks.pop(); ks.reduce((o, k) => o[k], S)[l] = v; };
+const num = v => { const x = parseFloat(v); return isFinite(x) ? x : NaN; };
+const FT = 0.3048;
+const fmtT = ms => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const LOSSNAME = { soiling: 'Soiling', mismatch: 'Mismatch', wiring: 'Wiring', conn: 'Connections', lid: 'Light-induced degradation', nameplate: 'Nameplate rating', age: 'Age' };
+function lossFrac() { const L = S.loss; let p = 1; for (const k in L) { const v = num(L[k]); if (isFinite(v)) p *= 1 - v / 100; } return 1 - p; }
+// Day shown on the chart, readings table and report: today unless a past day is picked
+function viewMs() { if (S.viewDay) { const p = S.viewDay.split('-').map(Number); const d = new Date(p[0], p[1] - 1, p[2], 12, 0, 0); if (isFinite(d)) return d.getTime(); } return nowMs(); }
+const viewingToday = () => !S.viewDay || new Date(viewMs()).toDateString() === new Date(nowMs()).toDateString();
+function nowMs() { if (S.time.mode === 'set' && S.time.at) { const t = Date.parse(S.time.at); if (isFinite(t)) return t; } return Date.now(); }
+// each inverter number used in the rows has its own AC rating and efficiency (S.invs), new ones copied from S.inv
+const invNums = () => [...new Set(S.groups.map(g => String(g.inv)))].sort((a, b) => a - b);
+const invOf = k => { if (!S.invs || typeof S.invs !== 'object') S.invs = {}; if (!S.invs[k]) S.invs[k] = { ac: S.inv.ac, eff: S.inv.eff }; return S.invs[k]; };
+const totMode = () => S.invMode === 'total' && invNums().length > 1;
+const limTot = () => { const ac = num(S.invTot.ac), ef = num(S.invTot.eff); return ac > 0 && ef > 0 ? ac / (ef / 100) : NaN; };
+const limOf = k => { const I = invOf(k), ac = num(I.ac), ef = num(I.eff); return ac > 0 && ef > 0 ? ac / (ef / 100) : NaN; };
+const dcLimit = () => totMode() ? limTot() : invNums().reduce((t, k) => t + limOf(k), 0);
+// The power reading can be for the whole array or for one inverter (S.scope)
+const scopeOk = () => S.scope !== 'all' && invNums().length > 1 && invNums().includes(String(S.scope)) ? String(S.scope) : 'all';
+const scopeVal = (E, sc) => (sc || scopeOk()) === 'all' ? E.pdc : (E.by[sc || scopeOk()] || 0);
+const scopeName = sc => sc === 'all' || !sc ? 'whole array' : 'Inverter ' + sc;
+const scopeLim = () => { const sc = scopeOk(); return sc === 'all' ? dcLimit() : totMode() ? NaN : limOf(sc); };
+const scopeClip = by => { const sc = scopeOk(); return sc === 'all' || totMode() ? clipAny(by) : isFinite(limOf(sc)) && (by[sc] || 0) >= limOf(sc) * 0.98; };
+const clipAny = by => totMode() ? (isFinite(limTot()) && Object.values(by).reduce((a, b) => a + b, 0) >= limTot() * 0.98) : invNums().some(k => isFinite(limOf(k)) && (by[k] || 0) >= limOf(k) * 0.98);
+const climHere = () => { const c = S.clim; return c && Math.abs(c.lat - num(S.site.lat)) < 0.5 && Math.abs(c.lon - num(S.site.lon)) < 0.5 ? c : null; };
+const fresh = () => Date.now() - (S.wx.at || 0) < 3 * 3600000;
+function hazeFor(m) { const h = String(S.wx.haze); if (h !== 'auto' && !(h.startsWith('m') && !fresh())) { const v = num(h.replace(/^m/, '')); if (isFinite(v)) return v; }
+  const c = climHere(); return c && isFinite(c.aod[m]) ? c.aod[m] : AOD[m]; }
+function pwFor(m) { const v = num(S.wx.pwcm); if (isFinite(v) && v > 0 && !(S.wx.pwFetched && !fresh())) return v; const c = climHere(); return c && isFinite(c.pw[m]) ? c.pw[m] : PW[m]; }
+function gueymardPW(tc, rh) { const T = tc + 273.15, th = T / 273.15;
+  const pw = 0.1 * (0.4976 + 1.5265 * th + Math.exp(13.6897 * th - 14.9188 * th ** 3)) * (216.7 * rh / (100 * T) * Math.exp(22.33 - 49.14 * (100 / T) - 10.922 * (100 / T) ** 2 - 0.39015 * T / 100));
+  return Math.max(pw, 0.1); }
+const ymd = d => d.toISOString().slice(0, 10);
+async function fetchClimate(la, lo) {
+  const now = new Date(), endA = new Date(now - 2 * 86400000), startA = new Date(endA - 364 * 86400000);
+  const endW = new Date(now - 7 * 86400000), startW = new Date(endW - 364 * 86400000);
+  const mid = t => { const h = +t.slice(11, 13); return h >= 10 && h <= 15; };
+  const med = a => { const s = a.filter(isFinite).sort((p, q) => p - q); return s.length ? s[s.length >> 1] : NaN; };
+  const aod = Array(12).fill(NaN), pw = Array(12).fill(NaN);
+  try { const r = await fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${la}&longitude=${lo}&hourly=aerosol_optical_depth&timezone=auto&start_date=${ymd(startA)}&end_date=${ymd(endA)}`);
+    const j = await r.json(), b = Array.from({ length: 12 }, () => []);
+    j.hourly.time.forEach((t, i) => { const v = j.hourly.aerosol_optical_depth[i]; if (v != null && mid(t)) b[+t.slice(5, 7) - 1].push(v); });
+    b.forEach((a, m) => { aod[m] = +(med(a) * Math.pow(700 / 550, -1.3)).toFixed(3); }); } catch (e) {}
+  try { const r = await fetch(`https://archive-api.open-meteo.com/v1/archive?latitude=${la}&longitude=${lo}&hourly=temperature_2m,relative_humidity_2m&timezone=auto&start_date=${ymd(startW)}&end_date=${ymd(endW)}`);
+    const j = await r.json(), b = Array.from({ length: 12 }, () => []);
+    j.hourly.time.forEach((t, i) => { const T = j.hourly.temperature_2m[i], H = j.hourly.relative_humidity_2m[i]; if (T != null && H != null && mid(t)) b[+t.slice(5, 7) - 1].push(gueymardPW(T, H)); });
+    b.forEach((a, m) => { const f = a.filter(isFinite); pw[m] = f.length ? +(f.reduce((p, q) => p + q, 0) / f.length).toFixed(2) : NaN; }); } catch (e) {}
+  if (aod.some(isFinite) || pw.some(isFinite)) { S.clim = { lat: la, lon: lo, aod, pw, saved: ymd(now) }; save(); return true; }
+  return false;
+}
+function climNote() { const c = climHere(), m = new Date(nowMs()).getMonth();
+  $('climNote').textContent = `In use now: haze ${hazeFor(m).toFixed(3)}, water vapor ${pwFor(m).toFixed(1)} cm` + (c ? ` (site month values saved ${c.saved}).` : ' (Galax month values).'); }
+
+function params(ms, w, g) {
+  g = g || S.groups[0] || {}; const m = new Date(ms).getMonth(), A = S.arr, M = modOf(g);
+  const slant = 2.0, low = 0.6, gcr = 0.4; // fixed middle-of-the-road rows for the rear side
+  const back = num(S.wx.backF);
+  return {
+    lat: num(S.site.lat), lon: num(S.site.lon), elev: (num(S.site.elevFt) || 0) * FT,
+    tilt: num(g.tilt), az: num(g.az), mount: g.mount,
+    aod: w && isFinite(w.aod) ? w.aod : hazeFor(m), pw: w && isFinite(w.pw) ? w.pw : pwFor(m), alb: num(A.alb),
+    tair: ((w && isFinite(w.tF) ? w.tF : num(S.wx.tF)) - 32) / 1.8, wind: Math.max(0, (w && isFinite(w.mph) ? w.mph : num(S.wx.mph)) || 0) * 0.44704,
+    tmod: isFinite(back) ? (back - 32) / 1.8 : null,
+    kw: num(M.pmax) * num(g.ns) * num(g.n) / 1000, gamma: num(M.gamma), loss: lossFrac(),
+    bif: (g.mount === 'roof' || M.bifacial !== 'yes') ? 0 : Math.max(0, num(M.bif) || 0), rearBlock: 0.05,
+    gcr, hC: low + slant * Math.sin(num(g.tilt) * Math.PI / 180) / 2, L: slant
+  };
+}
+const valid = a => ['lat', 'lon', 'tilt', 'az', 'tair', 'kw', 'gamma', 'alb'].every(k => isFinite(a[k]));
+// whole array: each input row modeled with its own module, count and orientation, then summed
+function expAll(ms, w) { let pdc = 0, r0 = null, ok = S.groups.length > 0; const by = {};
+  S.groups.forEach(g => { const a = params(ms, w, g); if (!valid(a)) { ok = false; return; } const r = PVE.expected(ms, a); pdc += r.pdc; by[g.inv] = (by[g.inv] || 0) + r.pdc; if (!r0) r0 = r; });
+  return { ok, pdc, by, r: r0 }; }
+
+// ---------- Power tab ----------
+let curveWx = null; // hourly weather for the day being shown, once fetched
+function dayCurve(ms) {
+  const d = new Date(ms); d.setHours(4, 0, 0, 0); const out = [];
+  const W = curveWx && curveWx.day === dayStr(ms) ? curveWx.D : null;
+  for (let i = 0; i <= 17 * 6; i++) { const t = d.getTime() + i * 600000; let w = null;
+    if (W) { w = wxAt(W, t); if (!isFinite(w.tF)) w = null; else if (!isFinite(w.aod)) delete w.aod; }
+    const E = expAll(t, w); out.push([t, E.pdc, false, E.by]); }
+  return out;
+}
+async function loadCurveWx() { const day = dayStr(viewMs()); if (curveWx && curveWx.day === day) return; const W = await fetchDayWx(day);
+  if (W.ok) { curveWx = { day, D: W.D }; lastKey = ''; renderPower(); } }
+function drawChart(curve, ms, exp, meas, lim, mAt) {
+  const s = $('chart'), W = s.clientWidth, H = s.clientHeight; if (!W) return;
+  const day = curve.filter(p => p[1] > 0.01);
+  const pts = day.length > 2 ? day : curve;
+  const t0 = pts[0][0], t1 = pts[pts.length - 1][0];
+  const ymax = Math.max(...curve.map(p => p[1] * 1.1), ...S.readings.filter(r => (r.sc || 'all') === scopeOk() && r.t >= curve[0][0] && r.t <= curve[curve.length - 1][0]).map(r => r.kw * 1.05), 0.1);
+  const L = 40, R = 10, T = 10, B = 26, x = t => L + (t - t0) / (t1 - t0) * (W - L - R), y = v => T + (1 - v / ymax) * (H - T - B);
+  const band = f => pts.map((p, i) => (i ? 'L' : 'M') + x(p[0]).toFixed(1) + ' ' + y(p[1] * (1 + f)).toFixed(1)).join('') + pts.slice().reverse().map(p => 'L' + x(p[0]).toFixed(1) + ' ' + y(p[1] * (1 - f)).toFixed(1)).join('') + 'Z';
+  const line = pts.map((p, i) => (i ? 'L' : 'M') + x(p[0]).toFixed(1) + ' ' + y(p[1]).toFixed(1)).join('');
+  let g = '';
+  const step = ymax > 20 ? 5 : ymax > 8 ? 2 : ymax > 3 ? 1 : 0.5;
+  for (let v = 0; v <= ymax; v += step) g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(v) + 4}" font-size="12" text-anchor="end" fill="var(--mut)">${v}</text>`;
+  const hStep = W < 420 ? 3 : 2, d0 = new Date(t0); d0.setMinutes(0, 0, 0);
+  for (let t = d0.getTime() + 3600000; t < t1; t += 3600000) { const h = new Date(t).getHours(); if (h % hStep) continue;
+    g += `<line x1="${x(t)}" x2="${x(t)}" y1="${T}" y2="${H - B}" stroke="var(--line)"/><text x="${x(t)}" y="${H - 8}" font-size="12" text-anchor="middle" fill="var(--mut)">${h > 12 ? h - 12 : h}${h >= 12 ? 'p' : 'a'}</text>`; }
+  if (isFinite(lim) && lim < ymax) g += `<line x1="${L}" x2="${W - R}" y1="${y(lim)}" y2="${y(lim)}" stroke="var(--warn)" stroke-dasharray="6 4" stroke-width="1.5"/>`;
+  g += `<path d="${band(0.10)}" fill="var(--band)" opacity="0.55"/><path d="${band(0.05)}" fill="var(--band)"/><path d="${line}" fill="none" stroke="var(--blue)" stroke-width="2.5"/>`;
+  if (ms >= t0 && ms <= t1) g += `<line x1="${x(ms)}" x2="${x(ms)}" y1="${T}" y2="${H - B}" stroke="var(--ink)" stroke-width="1"/>`;
+  if (isFinite(meas) && mAt >= t0 && mAt <= t1) g += `<circle cx="${x(mAt)}" cy="${y(Math.min(meas, ymax))}" r="5.5" fill="none" stroke="var(--pt)" stroke-width="2"/>`;
+  for (const rd of S.readings) if ((rd.sc || 'all') === scopeOk() && rd.t >= t0 && rd.t <= t1) g += `<circle cx="${x(rd.t)}" cy="${y(Math.min(rd.kw, ymax))}" r="5.5" fill="var(--pt)" stroke="var(--bg)" stroke-width="1.5"/>`;
+  s.innerHTML = g;
+}
+let lastCurve = null, lastKey = '';
+function renderPower() {
+  const ms = nowMs(), a = params(ms), RA = expAll(ms);
+  if (!valid(a) || !RA.ok) { $('expKw').textContent = '–'; $('verdict').className = 'verdict warn'; $('verdict').textContent = 'Setup is missing a value. Check the Setup tab.'; return; }
+  fillScope();
+  const sc = scopeOk(), r = RA.r, lim = scopeLim(), exp = scopeVal(RA);
+  $('expLab').textContent = sc === 'all' ? 'kW DC expected' : `kW DC expected, ${scopeName(sc)}`;
+  // a typed reading is tied to the moment it was typed: compare it to the expected value then, not now
+  const early = S.measWhen === 'earlier', mAt = S.measAt || ms, measAge = early ? 0 : (ms - mAt) / 60000, meas = num(S.meas) > 0 && measAge < 10 ? num(S.meas) : NaN;
+  const expAtM = isFinite(meas) ? (Math.abs(ms - mAt) < 20000 && !early ? exp : scopeVal(expAll(mAt, early ? S.measWx : null))) : exp;
+  $('when').textContent = (S.time.mode === 'set' ? 'set time ' : '') + new Date(ms).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  $('expKw').textContent = exp > 0 ? exp.toFixed(exp < 10 ? 2 : 1) : '0';
+  $('band').textContent = exp > 0 ? `Pass ${(exp * 0.95).toFixed(2)} to ${(exp * 1.05).toFixed(2)} kW · look closer out to ${(exp * 0.9).toFixed(2)}–${(exp * 1.1).toFixed(2)}` : 'Sun is down.';
+  const key = new Date(ms).toDateString() + JSON.stringify(a).replace(/"tair":[^,]*,|"wind":[^,]*,/g, '') + JSON.stringify(S.groups) + JSON.stringify(S.mods) + JSON.stringify(S.invs) + S.invMode + dcLimit();
+  const vms = viewMs(), vkey = key + new Date(vms).toDateString();
+  if (vkey !== lastKey || !lastCurve) { lastCurve = dayCurve(vms); lastKey = vkey; }
+  const clipNow = scopeClip(RA.by);
+  const curveS = lastCurve.map(p => [p[0], sc === 'all' ? p[1] : (p[3][sc] || 0), scopeClip(p[3])]);
+  const clipSpan = curveS.filter(p => p[2]);
+  const sp = r.sp, noonMs = Date.UTC(new Date(ms).getUTCFullYear(), new Date(ms).getUTCMonth(), new Date(ms).getUTCDate()) + sp.noonUTC * 60000;
+  const v = $('verdict'); $('when').textContent += S.wx.at && fresh() ? ` · weather ${fmtT(S.wx.at)}` : ' · weather: month values';
+  if (exp <= 0 || sp.el < 5) { v.className = 'verdict warn'; v.textContent = 'Sun too low for a power check.'; }
+  else if (clipNow) { const end = clipSpan.length ? fmtT(clipSpan[clipSpan.length - 1][0] + 600000) : ''; v.className = 'verdict warn'; v.innerHTML = `${sc !== 'all' ? scopeName(sc) + ' is' : invNums().length > 1 ? 'An inverter is' : 'Inverter is'} at its limit: the power check doesn't work right now.<small>Use the string checks, or read after ${end}. While limiting, one input's voltage climbs above the others while its power stays flat.</small>`; }
+  else if (!isFinite(meas)) { v.className = 'verdict'; v.textContent = 'Enter the PV power the inverter shows.'; }
+  else { const d = meas / expAtM - 1, pct = (d >= 0 ? '+' : '') + (d * 100).toFixed(1);
+    if (Math.abs(d) <= 0.05) { v.className = 'verdict ok'; v.innerHTML = `Pass: ${pct}% from expected.<small>Within ±5%.</small>`; }
+    else if (Math.abs(d) <= 0.10) { v.className = 'verdict warn'; v.innerHTML = `Look closer: ${pct}% from expected.<small>Inside ±10% but over 5%. Check the sky for thin cirrus, then compare strings: one string out of eight is a 12% loss, one out of twenty only 5%.</small>`; }
+    else if (d < 0) { v.className = 'verdict bad'; v.innerHTML = `Low: ${pct}% from expected.<small>Check sky, shade, dirt and that the array is fully loaded. Then compare strings.</small>`; }
+    else { v.className = 'verdict bad'; v.innerHTML = `High: ${pct}% from expected.<small>Check the setup (module count, tilt, azimuth), or edge-of-cloud brightening: wait 5 minutes.</small>`; } }
+  const dM = isFinite(meas) && expAtM > 0 ? meas / expAtM - 1 : NaN;
+  const devTxt = isFinite(dM) ? `Your reading ${meas.toFixed(2)} kW at ${fmtT(mAt)}: ${(dM >= 0 ? '+' : '') + (dM * 100).toFixed(1)}% vs expected then (${expAtM.toFixed(2)} kW)` : '';
+  $('dev').textContent = devTxt; $('dev').className = 'devline ' + (!devTxt ? '' : Math.abs(dM) <= 0.05 ? 'ok' : Math.abs(dM) <= 0.10 ? 'warn' : 'bad');
+  if (isFinite(dM) && measAge >= 2) { $('dev').className = 'devline stale'; $('dev').textContent = `${Math.round(measAge)} min old: ` + devTxt + '. Log it or enter a new one.'; }
+  if (num(S.meas) > 0 && measAge >= 10) { $('dev').className = 'devline'; $('dev').textContent = `Last reading is ${Math.round(measAge)} minutes old: enter a new one.`; }
+  if (devTxt && (clipNow || sp.el < 5)) v.innerHTML += `<small>${devTxt}.</small>`;
+  if (sp.el >= 5 && sp.el < 20 && exp > 0 && !clipNow) v.innerHTML += '<small>Sun is low (under 20°): expect more scatter. Best within a couple of hours of solar noon.</small>';
+  if (r.aoi > 60 && exp > 0 && !clipNow) v.innerHTML += '<small>Sun is far off the array face (over 60°): expect more scatter.</small>';
+  const F = [
+    ['Time now', new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })], ['Solar noon today at', fmtT(noonMs)], ['Sun height now', sp.el.toFixed(1) + '°'], ['Sun azimuth now', sp.az.toFixed(1) + '°'], ['Array tilt / azimuth', S.groups.every(g => +g.tilt === +a.tilt && +g.az === +a.az) ? `${a.tilt}° / ${a.az}°` : 'varies by input'], [S.groups.length > 1 ? 'Sun to array angle now (first input)' : 'Sun to array angle now', r.aoi.toFixed(1) + '°'],
+    ['Sun on modules now', (r.g || 0).toFixed(0) + ' W/m²'], ['Rear side adds now', a.bif > 0 ? (a.bif * (1 - a.rearBlock) * r.rearE).toFixed(0) + ' W/m²' : 'one-sided'],
+    ['Cell temperature now', (r.tc * 1.8 + 32).toFixed(0) + '°F'], ['Losses', (a.loss * 100).toFixed(1) + '%'],
+    ['Array nameplate', totalKw().toFixed(2) + ` kW, ${S.groups.reduce((t, g) => t + (+g.n || 0), 0)} strings`], [invNums().length > 1 ? 'Inverter limits (DC)' : 'Inverter limit (DC)', isFinite(lim) ? (invNums().length > 1 && !totMode() ? invNums().map(k => isFinite(limOf(k)) ? limOf(k).toFixed(1) : '–').join(' + ') + ' kW' : lim.toFixed(1) + ' kW') : '–'],
+    ['Limited today', clipSpan.length ? fmtT(clipSpan[0][0]) + '–' + fmtT(clipSpan[clipSpan.length - 1][0] + 600000) : 'no']
+  ];
+  $('facts').innerHTML = F.map(f => `<li><span>${f[0]}</span><b>${f[1]}</b></li>`).join('');
+  drawChart(curveS, viewingToday() ? ms : NaN, exp, meas, lim, mAt);
+  const cw = curveWx && curveWx.day === dayStr(vms);
+  $('viewNote').textContent = (viewingToday() ? 'Showing today.' : `Showing ${new Date(vms).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}.`) +
+    (cw ? ' Curve uses that day\'s hourly temperature, wind, humidity and haze.' : ' Curve uses typical weather until that day\'s hourly weather loads.') + ' Each dot keeps the weather from when it was taken.';
+  if (!cw) loadCurveWx();
+}
+
+// ---------- Strings tab ----------
+// The table is built once per mode/count; typing only updates the check column (no redraw under the cursor).
+let strExp = null;
+// Expected values per string for one input row, at a time (with that time's weather when it is not now)
+function strExpected(at, g) {
+  g = g || S.groups[0]; if (!g) return null;
+  const ms = at || nowMs(); let w = null;
+  if (at && Math.abs(Date.now() - at) > 600000) { const la = num(S.site.lat), lo = num(S.site.lon), W = dayWx[`${dayStr(at)}|${la.toFixed(2)}|${lo.toFixed(2)}`];
+    if (W && W.ok) { w = wxAt(W.D, at); if (!isFinite(w.tF)) w = null; else if (!isFinite(w.aod)) delete w.aod; } else fetchDayWx(dayStr(at)).then(x => { if (x.ok) updateStrings(); }); }
+  const a = params(ms, w, g); if (!valid(a)) return null;
+  const M = modOf(g), r = PVE.expected(ms, a), ns = Math.round(num(g.ns) || 1);
+  const e = PVE.stringV(M, ns, Math.max(r.g || 0, 0), r.tc);
+  e.impNet = e.imp * (1 - (num(S.loss.soiling) || 0) / 100);
+  // DC wiring and connection losses are I·R drops: same fraction of voltage at rated current, scaled by current now
+  const rdrop = ((num(S.loss.wiring) || 0) + (num(S.loss.conn) || 0)) / 100 * Math.max(0, e.imp / (num(M.imp) || e.imp));
+  e.vmpArray = e.vmp; e.vmp = e.vmp * (1 - rdrop); e.drop = e.vmpArray - e.vmp;
+  e.tc = r.tc; e.g = r.g;
+  e.pStr = r.pdc * 1000 / Math.max(1, num(g.n) || 1); e.iStr = e.pStr / e.vmp; return e;
+}
+// Table rows: open circuit = one row per string; loaded = one row per inverter input (what the inverter shows)
+function strRows() { const voc = S.strMode === 'voc', R = [];
+  S.groups.forEach((g, gi) => { const n = Math.max(1, Math.round(num(g.n) || 1));
+    if (voc) for (let j = 0; j < n; j++) R.push({ gi, g, key: gi + '.' + j, d: S.strV, lab: grpLab(g) + (n > 1 ? ` · string ${j + 1}` : ''), n: 1 });
+    else R.push({ gi, g, key: String(gi), d: S.strL, lab: grpLab(g) + ` · ${n} string${n > 1 ? 's' : ''}`, n }); });
+  R.forEach(r => { if (!r.d[r.key]) r.d[r.key] = { v: '', p: '' }; r.s = r.d[r.key]; });
+  return R; }
+// rows are only compared with rows built the same way (same module, count and orientation)
+const famKey = g => [g.mod, g.ns, g.tilt, g.az, g.mount].join('|');
+function buildStrings() {
+  const voc = S.strMode === 'voc';
+  $('m-voc').setAttribute('aria-pressed', voc); $('m-load').setAttribute('aria-pressed', !voc);
+  const R = strRows(), nStr = S.groups.reduce((t, g) => t + (+g.n || 0), 0), nInv = new Set(S.groups.map(g => g.inv)).size;
+  $('strFrom').textContent = `From Setup: ${S.groups.length} input${S.groups.length > 1 ? 's' : ''} on ${nInv} inverter${nInv > 1 ? 's' : ''}, ${nStr} string${nStr > 1 ? 's' : ''}. Change them on the Setup tab.`;
+  let h = `<thead><tr><th>${voc ? 'String' : 'Input'}</th><th>Volts</th>${voc ? '' : '<th>Watts</th><th>A/string</th>'}</tr></thead><tbody>`;
+  R.forEach((r, k) => { const s = r.s, newInv = k && r.g.inv !== R[k - 1].g.inv;
+    h += `<tr${newInv ? ' style="border-top:2px solid var(--ink)"' : ''}><td style="line-height:1.2">${esc(r.lab)}</td>` +
+      `<td><input data-key="${r.key}" data-f="v" type="number" inputmode="decimal" enterkeyhint="next" step="0.1" value="${esc(s.v)}" aria-label="${esc(r.lab)} volts"></td>` +
+      (voc ? '' : `<td><input data-key="${r.key}" data-f="p" type="number" inputmode="decimal" enterkeyhint="next" step="1" value="${esc(s.p || '')}" aria-label="${esc(r.lab)} watts"></td><td id="ia${k}"></td>`) +
+      `</tr><tr><td colspan="${voc ? 2 : 4}" class="flag" id="fl${k}" style="border-top:0;padding-top:0"></td></tr>`; });
+  $('strTbl').innerHTML = h + '</tbody>';
+  $('strNote').textContent = voc ? 'One row per string: open each string and read its voltage. Each row is checked against its own expected value, and against other strings built the same way. Voc depends on cell temperature: read them within a few minutes of each other.'
+    : 'One row per inverter input. Type the volts and watts the inverter shows; amps per string = watts ÷ volts ÷ strings on that input. Each row is checked against its own expected value, and against other inputs built the same way.';
+  updateStrings();
+}
+function updateStrings() {
+  const voc = S.strMode === 'voc', R = strRows(), now = {};
+  S.groups.forEach((g, gi) => now[gi] = strExpected(null, g));
+  const e0 = now[0];
+  if (!e0) { $('strExp').textContent = 'Setup is missing a value.'; return; }
+  const same = S.groups.every(g => famKey(g) === famKey(S.groups[0]));
+  $('strExp').innerHTML = (same ? '' : 'Inputs differ, so each row has its own expected value (shown on the row). First input: ') + (voc ? `Expected Voc per string now: <b>${e0.voc.toFixed(0)} V</b> (cell ${(e0.tc * 1.8 + 32).toFixed(0)}°F)` :
+    `Expected per string right now, at the inverter (each row below is judged at the time it was typed): <b>${e0.pStr.toFixed(0)} W</b>, <b>${e0.vmp.toFixed(0)} V</b> (${e0.vmpArray.toFixed(0)} V at the array less ${e0.drop.toFixed(1)} V wire drop), <b>${e0.iStr.toFixed(2)} A</b>`);
+  const V = R.map(r => num(r.s.v)), I = R.map((r, k) => !voc && isFinite(V[k]) && V[k] > 0 && isFinite(num(r.s.p)) ? num(r.s.p) / V[k] / r.n : NaN);
+  const med = arr => { const f = arr.filter(isFinite).sort((p, q) => p - q); return f.length ? f[f.length >> 1] : NaN; };
+  const fam = {}; R.forEach((r, k) => { (fam[famKey(r.g)] = fam[famKey(r.g)] || []).push(k); });
+  const pc = x => (x >= 0 ? '+' : '') + (x * 100).toFixed(1) + '%';
+  R.forEach((r, k) => { const Vk = V[k], Ik = I[k], fl = [];
+    if (!voc) { const c = $('ia' + k); if (c) c.textContent = isFinite(Ik) ? Ik.toFixed(2) : ''; }
+    const eR = r.s.at && Math.abs(nowMs() - r.s.at) > 20000 ? (strExpected(r.s.at, r.g) || now[r.gi]) : now[r.gi]; if (!eR) return;
+    const F = fam[famKey(r.g)], mv = F.length > 1 ? med(F.map(i => V[i])) : NaN, mi = F.length > 1 ? med(F.map(i => I[i])) : NaN;
+    if (isFinite(Vk)) { if (isFinite(mv) && mv - Vk > 5) fl.push(`${(mv - Vk).toFixed(0)} V below the others`);
+      const ev = voc ? eR.voc : eR.vmp; if (Math.abs(Vk / ev - 1) > 0.05) fl.push(`${((Vk / ev - 1) * 100).toFixed(0)}% V vs expected`); }
+    if (!voc && isFinite(Ik)) { if (isFinite(mi) && Ik < mi * 0.95) fl.push(`current ${((1 - Ik / mi) * 100).toFixed(0)}% below the others`);
+      if (eR.g > 200 && Math.abs(Ik / eR.iStr - 1) > 0.10) fl.push(`${((Ik / eR.iStr - 1) * 100).toFixed(0)}% current vs expected`); }
+    const ok = isFinite(Vk) && (voc || isFinite(Ik)) && !fl.length, el = $('fl' + k), P = num(r.s.p) / r.n;
+    const expTxt = same ? '' : (voc ? ` (expected ${eR.voc.toFixed(0)} V)` : ` (expected ${eR.pStr.toFixed(0)} W, ${eR.vmp.toFixed(0)} V per string)`);
+    const vsE = voc ? (isFinite(Vk) ? `vs expected: V ${pc(Vk / eR.voc - 1)}` : '') : (isFinite(Vk) && isFinite(Ik) ? `vs expected: W ${pc(P / eR.pStr - 1)}, V ${pc(Vk / eR.vmp - 1)}, A ${pc(Ik / eR.iStr - 1)}` : '');
+    const cmp = isFinite(Vk) && isFinite(mv) ? `vs the others: ${(Vk - mv >= 0 ? '+' : '') + (Vk - mv).toFixed(1)} V` + (!voc && isFinite(Ik) && isFinite(mi) ? `, ${(Ik / mi - 1 >= 0 ? '+' : '') + ((Ik / mi - 1) * 100).toFixed(1)}% A` : '') : '';
+    const at = r.s.at && isFinite(Vk) ? ` · read ${new Date(r.s.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}` : '';
+    el.className = 'flag ' + (fl.length ? 'bad' : ok ? 'ok' : ''); el.textContent = (fl.length ? fl.join('; ') : ok ? 'OK' : '') + (vsE ? ` · ${vsE}` : '') + (isFinite(Vk) ? expTxt : '') + (cmp ? ` · ${cmp}` : '') + at; });
+  const ts = R.filter(r => r.s.at && r.s.v !== '').map(r => r.s.at), span = ts.length > 1 ? (Math.max(...ts) - Math.min(...ts)) / 60000 : 0;
+  $('strSpan').textContent = ts.length > 1 ? `Readings taken over ${span < 1 ? 'under a minute' : span.toFixed(0) + ' minutes'}` + (span > 3 ? ': too spread out to compare if the sun changed. Redo them together.' : '.') : '';
+  $('strSpan').className = 'msg' + (span > 3 ? '' : ' okmsg');
+}
+
+// ---------- Setup tab ----------
+function fillMods() {
+  const sel = $('m-pick'), names = Object.keys(S.mods);
+  sel.innerHTML = names.map(n => `<option value="${esc(n)}"${n === S.mod.name ? ' selected' : ''}>${esc(n)}</option>`).join('') +
+    (names.includes(S.mod.name) ? '' : `<option value="${esc(S.mod.name)}" selected>${esc(S.mod.name)} (not saved)</option>`) + '<option value="__new">+ Add a new module…</option>';
+  $('newWrap').hidden = true;
+}
+function siteLine() { $('siteLine').textContent = `${(+S.site.lat).toFixed(4)}, ${(+S.site.lon).toFixed(4)}, ${S.site.elevFt} ft · ${S.site.src || 'entered by hand'} · ${S.time.mode === 'set' && S.time.at ? 'time set to ' + new Date(S.time.at).toLocaleString() : 'phone clock'}`; }
+function fillSetup() {
+  const sel = $('w-a'); [...sel.options].filter(o => o.value.startsWith('m')).forEach(o => o.remove());
+  if (String(S.wx.haze).startsWith('m')) sel.add(new Option(`From weather now ${S.wx.haze.slice(1)}${fresh() ? '' : ' (old: month value used)'}`, S.wx.haze));
+  document.querySelectorAll('[data-k]').forEach(el => { const v = get(el.dataset.k); el.value = v == null ? '' : v; });
+  $('bifWrap').hidden = S.mod.bifacial !== 'yes';
+  fillMods(); renderGroups(); siteLine(); notes();
+}
+function notes() {
+  const odd = Object.entries(S.loss).filter(([k, v]) => { const x = num(v); return v !== '' && (!isFinite(x) || (x > 0 && x < 0.1) || x < 0 || x > 20); }).map(([k]) => LOSSNAME[k]);
+  $('lossTot').textContent = `Estimated system losses: ${(lossFrac() * 100).toFixed(1)}%. Just cleaned: set soiling to 0.`;
+  $('lossWarn').textContent = odd.length ? `Check ${odd.join(', ')}: that value looks like a typo (a slipped decimal?).` : '';
+  const dcBy = {}; S.groups.forEach(g => { dcBy[g.inv] = (dcBy[g.inv] || 0) + (num(modOf(g).pmax) || 0) * (num(g.ns) || 0) * (num(g.n) || 0) / 1000; });
+  if (totMode()) { $('invNote').textContent = `All inverters together clip at about ${isFinite(limTot()) ? limTot().toFixed(1) : '–'} kW DC (total AC rating ÷ efficiency), with ${totalKw().toFixed(2)} kW of modules.`; } else
+  $('invNote').textContent = 'Clips at about (AC rating ÷ efficiency): ' + invNums().map(k => `Inverter ${k} ${isFinite(limOf(k)) ? limOf(k).toFixed(1) : '–'} kW DC with ${(dcBy[k] || 0).toFixed(2)} kW of modules`).join('; ') + '.';
+  climNote();
+}
+document.querySelectorAll('[data-k]').forEach(el => el.addEventListener('input', () => {
+  const k = el.dataset.k; set(k, el.value);
+  if (k === 'wx.pwcm') S.wx.pwFetched = false;
+  if (k.startsWith('site.lat') || k.startsWith('site.lon') || k.startsWith('site.elev')) S.site.src = 'entered by hand';
+  if (k === 'time.at' && el.value) { S.time.mode = 'set'; $('s-time').value = 'set'; }
+  if (k === 'mod.bifacial') $('bifWrap').hidden = el.value !== 'yes';
+  if (k.startsWith('mod.') && S.mods[S.mod.name]) S.mods[S.mod.name] = clone(S.mod);
+  save(); notes(); siteLine();
+}));
+$('m-pick').addEventListener('change', e => {
+  const v = e.target.value;
+  if (v === '__new') { $('newWrap').hidden = false; $('m-name').value = ''; $('m-name').focus(); return; }
+  if (S.mods[v]) { S.mod = clone(S.mods[v]); save(); fillSetup(); $('modMsg').textContent = `Loaded ${v}.`; }
+});
+$('m-name').addEventListener('input', e => { S.mod.name = e.target.value; save(); });
+$('modSave').addEventListener('click', () => { const n = (S.mod.name || '').trim(); if (!n) { $('modMsg').textContent = 'Give the module a name first.'; return; }
+  S.mods[n] = clone(S.mod); save(); fillMods(); renderGroups(); $('modMsg').textContent = `Saved ${n}.`; });
+$('modDel').addEventListener('click', () => { const n = S.mod.name; if (S.groups.some(g => g.mod === n)) { $('modMsg').textContent = `${n} is used by an input row: pick another module on that row first.`; return; } if (S.mods[n] && Object.keys(S.mods).length > 1) { delete S.mods[n]; save(); fillMods(); $('modMsg').textContent = `Removed ${n} from the list (still in use until you pick another).`; } });
+
+// ---------- Setup: one row per inverter input ----------
+function grpSummary() { const nStr = S.groups.reduce((t, g) => t + (+g.n || 0), 0), nMod = S.groups.reduce((t, g) => t + (+g.n || 0) * (+g.ns || 0), 0), nInv = new Set(S.groups.map(g => g.inv)).size;
+  $('grpSum').textContent = `${S.groups.length} input${S.groups.length > 1 ? 's' : ''} on ${nInv} inverter${nInv > 1 ? 's' : ''}: ${nStr} strings, ${nMod} modules, ${totalKw().toFixed(2)} kW DC.`;
+  const dup = S.groups.map(g => g.inv + '.' + g.mppt).filter((k, i, a) => a.indexOf(k) !== i);
+  if (dup.length) $('grpSum').textContent += ` Two rows have the same inverter and MPPT number (${dup[0].replace('.', ', MPPT ')}): give each input its own row.`; }
+function renderInvs() {
+  const many = invNums().length > 1, tot = totMode();
+  const pick = many ? `<div style="margin:6px 0"><label for="invMode">Enter ratings</label><select id="invMode" style="width:100%"><option value="each"${tot ? '' : ' selected'}>For each inverter</option><option value="total"${tot ? ' selected' : ''}>As one total for all inverters</option></select></div>` : '';
+  if (tot) { $('invList').innerHTML = pick + `<div class="row" style="margin:6px 0"><div><label for="ivTac">All inverters: total AC rating (kW)</label><input id="ivTac" data-iv="T" data-ivf="ac" type="number" inputmode="decimal" step="0.1" value="${esc(S.invTot.ac)}"></div><div><label for="ivTeff">Efficiency (%)</label><input id="ivTeff" data-iv="T" data-ivf="eff" type="number" inputmode="decimal" step="0.1" value="${esc(S.invTot.eff)}"></div></div>`; return; }
+  $('invList').innerHTML = pick + invNums().map(k => { const I = invOf(k); return `<div class="row" style="margin:6px 0"><div><label for="iv${k}ac">Inverter ${esc(k)}: AC rating (kW)</label><input id="iv${k}ac" data-iv="${esc(k)}" data-ivf="ac" type="number" inputmode="decimal" step="0.1" value="${esc(I.ac)}"></div><div><label for="iv${k}eff">Efficiency (%)</label><input id="iv${k}eff" data-iv="${esc(k)}" data-ivf="eff" type="number" inputmode="decimal" step="0.1" value="${esc(I.eff)}"></div></div>`; }).join('');
+}
+function renderGroups() { renderInvs();
+  const names = Object.keys(S.mods), fld = (i, f, lab, w, step) => `<div><label for="g${i}${f}">${lab}</label><input id="g${i}${f}" data-g="${i}" data-gf="${f}" type="number" inputmode="decimal" step="${step || 1}" value="${esc(S.groups[i][f])}"></div>`;
+  $('grpList').innerHTML = S.groups.map((g, i) => `<div class="readcard" style="margin:10px 0;padding:10px 12px"><div style="display:flex;justify-content:space-between;align-items:center"><b>Input ${i + 1}: ${esc(grpLab(g))}</b>` +
+    (S.groups.length > 1 ? `<button class="del" data-gdel="${i}" aria-label="Remove input ${i + 1}">✕</button>` : '') + '</div>' +
+    `<div class="row" style="margin:8px 0">${fld(i, 'inv', 'Inverter #')}${fld(i, 'mppt', 'MPPT #')}${fld(i, 'n', 'Strings on it')}${fld(i, 'ns', 'Modules per string')}</div>` +
+    `<div class="row" style="margin:8px 0"><div><label for="g${i}mod">Module</label><select id="g${i}mod" data-g="${i}" data-gf="mod">${names.map(n => `<option value="${esc(n)}"${n === g.mod ? ' selected' : ''}>${esc(n)}</option>`).join('')}${names.includes(g.mod) ? '' : `<option selected>${esc(g.mod)} (missing)</option>`}</select></div></div>` +
+    `<div class="row" style="margin:8px 0">${fld(i, 'tilt', 'Tilt (°)', 0, 0.1)}${fld(i, 'az', 'Azimuth, true (°)', 0, 1)}</div><div style="margin:8px 0"><label for="g${i}mount">Mount</label><select style="width:100%" id="g${i}mount" data-g="${i}" data-gf="mount"><option value="open"${g.mount !== 'roof' ? ' selected' : ''}>Ground or open rack</option><option value="roof"${g.mount === 'roof' ? ' selected' : ''}>Roof, on standoffs</option></select></div></div>`).join('');
+  const sr = $('sensRow'); sr.innerHTML = `<option value="all">All inputs</option>` + S.groups.map((g, i) => `<option value="${i}">Input ${i + 1}: ${esc(grpLab(g))}</option>`).join('');
+  sr.value = S.sensRow === 'all' || S.groups[+S.sensRow] ? String(S.sensRow) : 'all';
+  grpSummary(); }
+const grpSet = (t) => { const i = +t.dataset.g, f = t.dataset.gf, g = S.groups[i]; if (!g) return;
+  g[f] = t.tagName === 'SELECT' ? t.value : (t.value === '' ? '' : +t.value); save(); grpSummary(); notes(); lastKey = ''; };
+$('invList').addEventListener('change', e => { if (e.target.id !== 'invMode') return; S.invMode = e.target.value;
+  if (S.invMode === 'total' && !(num(S.invTot.ac) > 0)) { S.invTot.ac = invNums().reduce((t, k) => t + (num(invOf(k).ac) || 0), 0); S.invTot.eff = invOf(invNums()[0]).eff; }
+  lastKey = ''; save(); renderInvs(); notes(); });
+$('invList').addEventListener('input', e => { const t = e.target; if (!t.dataset.ivf) return; if (t.dataset.iv === 'T') S.invTot[t.dataset.ivf] = t.value; else { invOf(t.dataset.iv)[t.dataset.ivf] = t.value; S.inv[t.dataset.ivf] = t.value; } lastKey = ''; save(); notes(); });
+$('grpList').addEventListener('input', e => { if (e.target.dataset.gf) grpSet(e.target); });
+$('grpList').addEventListener('change', e => { if (e.target.dataset.gf) { grpSet(e.target); if (['inv', 'mppt'].includes(e.target.dataset.gf)) renderGroups(); } });
+$('grpList').addEventListener('click', e => { const b = e.target.closest('[data-gdel]'); if (!b) return; S.groups.splice(+b.dataset.gdel, 1); S.strV = {}; S.strL = {}; save(); renderGroups(); notes(); });
+$('grpAdd').addEventListener('click', () => { const last = S.groups[S.groups.length - 1] || DEF.groups[0], g = clone(last);
+  const used = new Set(S.groups.map(x => x.inv + '.' + x.mppt)); while (used.has(g.inv + '.' + g.mppt)) g.mppt = +g.mppt + 1;
+  S.groups.push(g); save(); renderGroups(); notes(); });
+$('sensRow').addEventListener('change', e => { S.sensRow = e.target.value; save(); });
+const sensTargets = () => S.sensRow === 'all' || !S.groups[+S.sensRow] ? S.groups : [S.groups[+S.sensRow]];
+
+// tabs
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('nav button').forEach(x => x.setAttribute('aria-selected', x === b));
+  ['check', 'str', 'setup'].forEach(id => $(id).hidden = id !== b.dataset.tab);
+  if (b.dataset.tab === 'check') renderPower(); if (b.dataset.tab === 'str') buildStrings(); if (b.dataset.tab === 'setup') fillSetup();
+}));
+$('meas').value = S.meas;
+$('meas').addEventListener('input', e => { S.meas = e.target.value; if (S.measWhen !== 'earlier') { S.measAt = nowMs(); S.measWx = null; } save(); renderPower(); });
+async function setEarlier() { const v = $('measT').value; if (!v) return; const ms = Date.parse(v); if (!isFinite(ms)) return; S.measAt = ms; S.measWx = null; S.viewDay = v.slice(0, 10); $('viewDay').value = S.viewDay; save(); renderReadings(); renderPower();
+  $('measTMsg').textContent = 'Getting the weather for that time…';
+  try { S.measWx = await pastWeather(ms); save(); $('measTMsg').textContent = `Weather then: ${S.measWx.tF}°F, wind ${S.measWx.mph} mph` + (isFinite(S.measWx.aod) ? `, haze ${S.measWx.aod}` : '') + '.'; }
+  catch (e) { $('measTMsg').textContent = 'Could not get the weather for that time: using the current values.'; }
+  renderPower(); }
+$('measWhen').addEventListener('change', e => { S.measWhen = e.target.value; $('measTWrap').hidden = S.measWhen !== 'earlier'; if (S.measWhen !== 'earlier') { S.measAt = nowMs(); S.measWx = null; $('measTMsg').textContent = ''; } else setEarlier(); save(); renderPower(); });
+$('measT').addEventListener('change', setEarlier);
+$('measWhen').value = S.measWhen || 'now'; $('measTWrap').hidden = S.measWhen !== 'earlier';
+function recordReading() { const kw = num(S.meas); if (!isFinite(kw) || kw <= 0) return; const early = S.measWhen === 'earlier';
+  const t = early ? S.measAt : (S.measAt && nowMs() - S.measAt < 600000 ? S.measAt : nowMs()), m = new Date(t).getMonth();
+  const w = early && S.measWx ? S.measWx : { tF: num(S.wx.tF), mph: num(S.wx.mph), pw: pwFor(m), aod: hazeFor(m), src: S.wx.at && fresh() ? 'live weather' : 'month values' };
+  const sc = scopeOk(), e = scopeVal(expAll(t, w), sc);
+  S.readings.push({ t, kw, exp: +e.toFixed(3), wx: w, sc }); $('logMsg').textContent = `Logged ${kw.toFixed(2)} kW (${scopeName(sc)}) at ${fmtT(t)}. Delete it below if it was a typo.`; S.readings = S.readings.filter(r => Date.now() - r.t < 30 * 86400000 || S.time.mode === 'set').slice(-200); S.meas = ''; $('meas').value = ''; save(); renderReadings(); renderPower(); }
+function fillScope() { const many = invNums().length > 1; $('scopeWrap').hidden = !many; if (!many) return;
+  const sc = scopeOk(); $('scope').innerHTML = `<option value="all"${sc === 'all' ? ' selected' : ''}>Whole array (all inverters)</option>` + invNums().map(k => `<option value="${esc(k)}"${sc === k ? ' selected' : ''}>Inverter ${esc(k)}</option>`).join(''); }
+$('scope').addEventListener('change', e => { S.scope = e.target.value; save(); renderReadings(); renderPower(); });
+$('logR').addEventListener('click', recordReading);
+$('meas').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
+$('clearR').addEventListener('click', () => { const d = new Date(nowMs()).toDateString(); S.readings = S.readings.filter(r => new Date(r.t).toDateString() !== d); save(); renderReadings(); renderPower(); });
+function renderReadings() { fillScope(); const d = new Date(viewMs()).toDateString(), rs = S.readings.filter(r => (r.sc || 'all') === scopeOk() && new Date(r.t).toDateString() === d);
+  const dv = rs.map(r => r.kw / r.exp - 1), avg = dv.reduce((a, b) => a + b, 0) / (dv.length || 1);
+  const sd = dv.length > 1 ? Math.sqrt(dv.reduce((a, b) => a + (b - avg) ** 2, 0) / (dv.length - 1)) : NaN, f = x => (x >= 0 ? '+' : '') + (x * 100).toFixed(1) + '%';
+  $('ravg').className = 'devline ' + (!rs.length ? '' : Math.abs(avg) <= 0.05 ? 'ok' : Math.abs(avg) <= 0.10 ? 'warn' : 'bad');
+  $('ravg').textContent = rs.length ? `Session average error from expected${scopeOk() === 'all' ? '' : ' (' + scopeName(scopeOk()) + ')'}: ${f(avg)} over ${rs.length} reading${rs.length > 1 ? 's' : ''}` : '';
+  $('rsum').textContent = rs.length > 1 ? `Range ${f(Math.min(...dv))} to ${f(Math.max(...dv))}; scatter ±${(sd * 100).toFixed(1)}%. A steady offset all day points to the array or the setup; scatter points to sky and timing.` : '';
+  $('rlist').innerHTML = rs.length ? '<table><thead><tr><th>Time</th><th>Reading kW</th><th>Expected kW</th><th>Off</th><th></th></tr></thead><tbody>' + rs.map(r => { const dv = r.kw / r.exp - 1;
+    return `<tr><td>${fmtT(r.t)}</td><td>${r.kw.toFixed(2)}</td><td>${r.exp.toFixed(2)}</td><td class="flag ${Math.abs(dv) <= 0.05 ? 'ok' : 'bad'}" style="text-align:right">${(dv >= 0 ? '+' : '') + (dv * 100).toFixed(1)}%</td><td><button class="del" data-t="${r.t}" aria-label="Delete the ${fmtT(r.t)} reading">✕</button></td></tr>`; }).join('') + '</tbody></table>' : '<p class="note">No readings logged today yet.</p>';
+  $('clearR').hidden = !rs.length; }
+$('rlist').addEventListener('click', e => { const b = e.target.closest('.del'); if (!b) return; const tt = +b.dataset.t;
+  S.readings = S.readings.filter(r => r.t !== tt); save(); renderReadings(); renderPower(); $('logMsg').textContent = 'Reading deleted.'; });
+$('viewDay').value = S.viewDay || '';
+$('viewDay').addEventListener('change', e => { S.viewDay = e.target.value; save(); renderReadings(); renderPower(); });
+$('viewToday').addEventListener('click', () => { S.viewDay = ''; $('viewDay').value = ''; save(); renderReadings(); renderPower(); });
+renderReadings();
+// ---------- Commissioning report export ----------
+function reportText() {
+  const ms = viewMs(), d = new Date(ms), day = d.toDateString(), A = S.arr;
+  const rs = S.readings.filter(r => new Date(r.t).toDateString() === day), dv = rs.map(r => r.kw / r.exp - 1);
+  const f = x => (x >= 0 ? '+' : '') + (x * 100).toFixed(1) + '%', avg = dv.reduce((p, q) => p + q, 0) / (dv.length || 1);
+  const sd = dv.length > 1 ? Math.sqrt(dv.reduce((p, q) => p + (q - avg) ** 2, 0) / (dv.length - 1)) : NaN;
+  const L = [];
+  L.push('PV COMMISSIONING CHECK REPORT', `PV Field Check v0.5 beta · ${d.toLocaleDateString([], { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}`, '');
+  L.push('SITE', `  Location: ${(+S.site.lat).toFixed(4)}, ${(+S.site.lon).toFixed(4)}, ${S.site.elevFt} ft (${S.site.src || 'entered'})`, '');
+  const nStr = S.groups.reduce((t, g) => t + (+g.n || 0), 0), nMod = S.groups.reduce((t, g) => t + (+g.n || 0) * (+g.ns || 0), 0);
+  L.push('ARRAY', `  ${nStr} strings, ${nMod} modules, ${totalKw().toFixed(2)} kW DC; ground albedo ${A.alb}`);
+  S.groups.forEach(g => L.push(`  ${grpLab(g).padEnd(13)} ${g.n} × ${g.ns} ${g.mod}, tilt ${g.tilt}°, azimuth ${g.az}° true, ${g.mount === 'roof' ? 'roof on standoffs' : 'ground / open rack'}`));
+  if (totMode()) L.push(`  Inverters (${invNums().length}), total: ${S.invTot.ac} kW AC at ${S.invTot.eff}% → clips about ${isFinite(limTot()) ? limTot().toFixed(1) : '–'} kW DC`); else invNums().forEach(k => L.push(`  Inverter ${k}: ${invOf(k).ac} kW AC at ${invOf(k).eff}% → clips about ${isFinite(limOf(k)) ? limOf(k).toFixed(1) : '–'} kW DC`)); L.push('');
+  [...new Set(S.groups.map(g => g.mod))].forEach((nm, i) => { const M = S.mods[nm] || S.mod;
+    L.push(i ? '' : 'MODULE' + (new Set(S.groups.map(g => g.mod)).size > 1 ? 'S' : ''), `  ${M.name}: ${M.pmax} W, Voc ${M.voc} V, Isc ${M.isc} A, Vmp ${M.vmp} V, Imp ${M.imp} A`, `  Temp. coeff.: Pmax ${M.gamma}, Voc ${M.bvoc}, Isc ${M.aisc} %/°C; ${M.cells} cells in series; ${M.bifacial === 'yes' ? 'bifacial, bifaciality ' + M.bif : 'one-sided'}`); });
+  L.push('');
+  L.push('LOSSES (PVWatts items; shading, snow, availability excluded)', '  ' + Object.entries(S.loss).map(([k, v]) => `${LOSSNAME[k] || k} ${v}%`).join(', ') + ` → ${(lossFrac() * 100).toFixed(1)}% total`, '');
+  L.push('SKY AND WEATHER', `  Air ${S.wx.tF}°F, wind ${S.wx.mph} mph, haze (AOD 700 nm) ${hazeFor(d.getMonth()).toFixed(3)}, water vapor ${pwFor(d.getMonth()).toFixed(1)} cm` + (S.wx.at ? `, pulled ${new Date(S.wx.at).toLocaleTimeString()}` : ', month values'), '');
+  L.push('POWER READINGS (inverter PV DC vs clear-sky expected)');
+  const scs = [...new Set(S.readings.filter(r => new Date(r.t).toDateString() === day).map(r => r.sc || 'all'))];
+  if (!scs.length) L.push('  None logged.');
+  scs.forEach(scR => { const rs = S.readings.filter(r => (r.sc || 'all') === scR && new Date(r.t).toDateString() === day), dv = rs.map(r => r.kw / r.exp - 1), avg = dv.reduce((p, q) => p + q, 0) / (dv.length || 1);
+  const sd = dv.length > 1 ? Math.sqrt(dv.reduce((p, q) => p + (q - avg) ** 2, 0) / (dv.length - 1)) : NaN;
+  if (scs.length > 1 || scR !== 'all') L.push(`  ${scopeName(scR).toUpperCase()}`);
+  { L.push('  Time        Reading kW  Expected kW  Error');
+    rs.forEach((r, i) => L.push(`  ${fmtT(r.t).padEnd(11)} ${r.kw.toFixed(2).padStart(10)} ${r.exp.toFixed(2).padStart(12)}  ${f(dv[i]).padStart(6)}` + (r.wx ? `   ${r.wx.tF}°F, ${r.wx.mph} mph, haze ${isFinite(r.wx.aod) ? (+r.wx.aod).toFixed(3) : '–'} (${r.wx.src || ''})` : '')));
+    L.push('', `  Session average error: ${f(avg)} over ${rs.length} reading(s)` + (isFinite(sd) ? `; range ${f(Math.min(...dv))} to ${f(Math.max(...dv))}; scatter ±${(sd * 100).toFixed(1)}%` : ''),
+      `  Result: ${Math.abs(avg) <= 0.05 ? 'PASS (within ±5%)' : Math.abs(avg) <= 0.10 ? 'LOOK CLOSER (5–10%)' : 'FAIL (over 10%)'}`, '');
+  } });
+  L.push('');
+  const SR = strRows().filter(r => r.s.v !== '');
+  L.push(`STRING READINGS (${S.strMode === 'voc' ? 'open circuit' : 'loaded'})`);
+  if (SR.length) SR.forEach(r => { const V = num(r.s.v), P = num(r.s.p), rt = r.s.at ? ` [${new Date(r.s.at).toLocaleTimeString()}]` : '';
+    L.push(`  ${r.lab}${rt}: ${V} V` + (S.strMode === 'voc' || !isFinite(P) ? '' : `, ${P} W, ${(P / V / r.n).toFixed(2)} A per string`)); });
+  else L.push('  None entered.');
+  const SL = S.strLog.filter(x => new Date(x.t).toDateString() === day), pcx = x => ((x >= 0 ? '+' : '') + (x * 100).toFixed(1) + '%').padStart(7);
+  L.push('', 'LOGGED STRING SETS (per string, vs expected)');
+  if (SL.length) SL.forEach(x => { L.push(`  ${fmtT(x.t)} · ${x.mode === 'voc' ? 'open circuit, expected ' + x.exp.voc + ' V' : `expected ${x.exp.p} W, ${x.exp.v} V, ${x.exp.i.toFixed(2)} A per string`}`);
+    x.rows.forEach(r => L.push(x.mode === 'voc' ? `    ${r.lab.padEnd(13)} ${String(r.V).padStart(7)} V ${pcx(r.dV)}` : `    ${r.lab.padEnd(13)} ${r.P.toFixed(0).padStart(5)} W ${pcx(r.dP)}   V ${pcx(r.dV)}   A ${pcx(r.dI)}`)); });
+  else L.push('  None logged.');
+  L.push('', 'Checked by: ______________________   Date: __________', '', 'Clear-sky model: NOAA sun position, Simplified Solis, Perez transposition, SAPM cell temperature. A beta tool: confirm against a hand calculation.');
+  return L.join('\n');
+}
+function readingsCSV() { return 'time,reading_for,reading_kW,expected_kW,error_pct,air_F,wind_mph,haze_aod700,water_vapor_cm,weather_source\n' + S.readings.map(r => { const w = r.wx || {};
+  return `${new Date(r.t).toISOString()},${scopeName(r.sc || 'all')},${r.kw},${r.exp},${((r.kw / r.exp - 1) * 100).toFixed(2)},${w.tF ?? ''},${w.mph ?? ''},${w.aod ?? ''},${w.pw ?? ''},${w.src || ''}`; }).join('\n') + '\n'; }
+function download(name, text, type) {
+  try { const u = URL.createObjectURL(new Blob([text], { type })), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000);
+    $('expMsg').textContent = `Saved ${name} to your downloads. If nothing appeared, use Copy report instead.`; } catch (e) { $('expMsg').textContent = 'Download not allowed here: use Copy report.'; }
+}
+const stamp = () => { const d = new Date(viewMs()); return d.toISOString().slice(0, 10) + '_' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0'); };
+$('expTxt').addEventListener('click', () => download(`PV_commissioning_${stamp()}.txt`, reportText(), 'text/plain'));
+$('expCsv').addEventListener('click', () => download(`PV_readings_${stamp()}.csv`, readingsCSV(), 'text/csv'));
+$('expCopy').addEventListener('click', async () => { const tx = reportText(); $('expBox').hidden = false; $('expBox').value = tx;
+  try { await navigator.clipboard.writeText(tx); $('expMsg').textContent = 'Report copied: paste it into an email or a note.'; } catch (e) { $('expMsg').textContent = 'Select the text below and copy it.'; } });
+$('m-voc').addEventListener('click', () => { S.strMode = 'voc'; save(); buildStrings(); });
+$('m-load').addEventListener('click', () => { S.strMode = 'load'; save(); buildStrings(); });
+function logStrings() {
+  const R = strRows(), voc = S.strMode === 'voc', rows = []; const e = strExpected(null, S.groups[0]); if (!e) return;
+  R.forEach(r => { const s = r.s, V = num(s.v), P = num(s.p) / r.n; if (!isFinite(V)) return;
+    const eR = (s.at ? strExpected(s.at, r.g) : null) || strExpected(null, r.g) || e;
+    rows.push(voc ? { lab: r.lab, c: 1, V, at: s.at, dV: V / eR.voc - 1 } : { lab: r.lab, c: r.n, V, P, I: P / V, at: s.at, dP: P / eR.pStr - 1, dV: V / eR.vmp - 1, dI: (P / V) / eR.iStr - 1 }); });
+  if (!rows.length) { $('strLogMsg').textContent = 'Nothing to log: enter readings first.'; return; }
+  const ts = R.filter(r => r.s.at && r.s.v !== '').map(r => r.s.at), t = ts.length ? Math.round((Math.max(...ts) + Math.min(...ts)) / 2) : nowMs();
+  const same = S.groups.every(g => famKey(g) === famKey(S.groups[0]));
+  S.strLog.push({ t, mode: S.strMode, mixed: !same, exp: { p: +e.pStr.toFixed(0), v: +e.vmp.toFixed(1), i: +e.iStr.toFixed(3), voc: +e.voc.toFixed(1) }, rows }); S.strLog = S.strLog.slice(-100); save(); renderStrLog();
+  $('strLogMsg').textContent = `Logged ${rows.length} ${voc ? 'strings' : 'inputs'} at ${fmtT(t)}.`; }
+function renderStrLog() { const d = new Date(nowMs()).toDateString(), L = S.strLog.filter(x => new Date(x.t).toDateString() === d), pc = x => (x >= 0 ? '+' : '') + (x * 100).toFixed(1) + '%';
+  $('strLog').innerHTML = L.length ? L.map(x => `<h3 style="font-size:15px;margin:14px 0 4px">${fmtT(x.t)} · ${x.mixed ? (x.mode === 'voc' ? 'open circuit' : 'loaded') + ', each row vs its own expected' : x.mode === 'voc' ? 'open circuit, expected ' + x.exp.voc + ' V' : `expected per string ${x.exp.p} W, ${x.exp.v} V, ${x.exp.i.toFixed(2)} A`} <button class="del" data-st="${x.t}" aria-label="Delete this set">✕</button></h3>` +
+    '<table><thead><tr><th>Input</th>' + (x.mode === 'voc' ? '<th>V</th><th>V vs exp.</th>' : '<th>W/str</th><th>W</th><th>V</th><th>A</th>') + '</tr></thead><tbody>' +
+    x.rows.map(r => `<tr><td>${r.lab}</td>` + (x.mode === 'voc' ? `<td>${r.V}</td><td>${pc(r.dV)}</td>` : `<td>${r.P.toFixed(0)}</td><td>${pc(r.dP)}</td><td>${pc(r.dV)}</td><td>${pc(r.dI)}</td>`) + '</tr>').join('') + '</tbody></table>').join('') : '<p class="note">No string sets logged today.</p>'; }
+$('logS').addEventListener('click', logStrings);
+$('strLog').addEventListener('click', e => { const b = e.target.closest('[data-st]'); if (!b) return; const tt = +b.dataset.st; S.strLog = S.strLog.filter(x => x.t !== tt); save(); renderStrLog(); });
+renderStrLog();
+$('clearS').addEventListener('click', () => { if (S.strMode === 'voc') S.strV = {}; else S.strL = {}; save(); buildStrings(); });
+const strTime = () => { if (S.strWhen === 'earlier') { const v = Date.parse($('strT').value); if (isFinite(v)) return v; } return nowMs(); };
+$('strTbl').addEventListener('input', e => { const t = e.target; if (!t.dataset.key) return; const d = S.strMode === 'voc' ? S.strV : S.strL, r = d[t.dataset.key] || (d[t.dataset.key] = { v: '', p: '' }); r[t.dataset.f] = t.value; r.at = strTime(); save(); updateStrings(); });
+$('strWhen').value = S.strWhen || 'now'; $('strTWrap').hidden = S.strWhen !== 'earlier';
+$('strWhen').addEventListener('change', e => { S.strWhen = e.target.value; $('strTWrap').hidden = S.strWhen !== 'earlier'; save(); });
+$('strT').addEventListener('change', () => { const v = Date.parse($('strT').value); if (!isFinite(v)) return; [S.strV, S.strL].forEach(d => Object.values(d).forEach(r => { if (r.v !== '') r.at = v; })); save(); updateStrings();
+  fetchDayWx(dayStr(v)).then(() => updateStrings()); });
+$('strTbl').addEventListener('keydown', e => { if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return; e.preventDefault();
+  const all = [...$('strTbl').querySelectorAll('input')], i = all.indexOf(e.target); if (i >= 0 && i < all.length - 1) all[i + 1].focus(); else e.target.blur(); });
+
+// sensors and weather (work only where the page is allowed to use them)
+const NA = 'Not available in this view: enter it by hand.';
+// Terrain elevation (Open-Meteo, 90 m DEM): steadier than phone GPS altitude, which is often missing or off by tens of feet
+async function lookupElev(la, lo) { try { const r = await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${la}&longitude=${lo}`); const j = await r.json(); const m = j.elevation && j.elevation[0];
+  if (isFinite(m)) { S.site.elevFt = Math.round(m / FT); save(); fillSetup(); renderPower(); return true; } } catch (e) {} return false; }
+// Hourly weather for a whole day (past days, today and its forecast), cached per site and day
+const dayWx = {};
+async function fetchDayWx(day) {
+  const la = num(S.site.lat), lo = num(S.site.lon), key = `${day}|${la.toFixed(2)}|${lo.toFixed(2)}`;
+  if (dayWx[key] && (dayWx[key].ok || Date.now() - dayWx[key].at < 600000)) return dayWx[key];
+  dayWx[key] = { at: Date.now(), ok: false };
+  try {
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&hourly=temperature_2m,relative_humidity_2m,wind_speed_10m&temperature_unit=fahrenheit&wind_speed_unit=mph&timeformat=unixtime&start_date=${day}&end_date=${day}`);
+    const H = (await r.json()).hourly; const D = { t: H.time, tF: H.temperature_2m, mph: H.wind_speed_10m, pw: H.time.map((_, i) => gueymardPW((H.temperature_2m[i] - 32) / 1.8, H.relative_humidity_2m[i])), aod: null };
+    try { const q = await fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${la}&longitude=${lo}&hourly=aerosol_optical_depth&timeformat=unixtime&start_date=${day}&end_date=${day}`); const k = (await q.json()).hourly;
+      D.aodT = k.time; D.aod = k.aerosol_optical_depth.map(v => v == null ? null : v * Math.pow(700 / 550, -1.3)); } catch (e) {}
+    dayWx[key] = { at: Date.now(), ok: true, D };
+  } catch (e) {}
+  return dayWx[key];
+}
+function wxAt(D, ms) { const u = ms / 1000, f = (T, A) => { if (!T || !A) return NaN; let i = T.findIndex((x, k) => x <= u && (T[k + 1] ?? Infinity) > u); if (i < 0) return NaN;
+    const a = A[i], b = A[i + 1] ?? a; if (a == null) return NaN; return b == null ? a : a + (u - T[i]) / ((T[i + 1] ?? T[i] + 3600) - T[i]) * (b - a); };
+  return { tF: f(D.t, D.tF), mph: f(D.t, D.mph), pw: f(D.t, D.pw), aod: f(D.aodT, D.aod), src: 'weather for that time' }; }
+const dayStr = ms => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+// Weather for a past moment: hourly values from Open-Meteo, interpolated to the minute
+async function pastWeather(ms) {
+  const W = await fetchDayWx(dayStr(ms)); if (!W.ok) throw new Error('no data'); const w = wxAt(W.D, ms); if (!isFinite(w.tF)) throw new Error('no data');
+  w.tF = Math.round(w.tF); w.mph = Math.round(w.mph); w.pw = +w.pw.toFixed(2); if (isFinite(w.aod)) w.aod = +w.aod.toFixed(3); else delete w.aod; return w;
+}
+function getGPS(quiet) {
+  const m = $('gpsMsg'); if (!quiet) m.textContent = 'Asking for location…';
+  try { navigator.geolocation.getCurrentPosition(p => { S.site.lat = +p.coords.latitude.toFixed(4); S.site.lon = +p.coords.longitude.toFixed(4); S.site.src = 'phone GPS';
+      if (p.coords.altitude != null) S.site.elevFt = Math.round(p.coords.altitude / FT); save(); fillSetup(); renderPower();
+      m.textContent = 'Location from GPS.';
+      lookupElev(S.site.lat, S.site.lon).then(ok => { m.textContent = ok ? `Location from GPS; elevation ${S.site.elevFt} ft from terrain data.` : 'Location from GPS' + (p.coords.altitude == null ? '; elevation lookup failed, check it under "Edit".' : '.'); });
+      if (!climHere()) fetchClimate(S.site.lat, S.site.lon).then(ok => { if (ok) { m.textContent += ' Month haze and water vapor saved for this site.'; climNote(); } }); },
+    () => { if (!quiet) m.textContent = NA; }, { enableHighAccuracy: true, timeout: 15000 }); } catch (e) { if (!quiet) m.textContent = NA; }
+}
+$('gps').addEventListener('click', () => getGPS(false));
+async function readSensor(kind) {
+  const m = $('sensMsg'); m.textContent = 'Hold still for 3 seconds…';
+  try { if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) { const r = await DeviceOrientationEvent.requestPermission(); if (r !== 'granted') { m.textContent = NA; return; } } }
+  catch (e) { m.textContent = NA; return; }
+  const B = [], Hd = []; const fn = ev => { if (ev.beta != null) B.push(ev.beta);
+    const hd = ev.webkitCompassHeading != null ? ev.webkitCompassHeading : (ev.absolute && ev.alpha != null ? (360 - ev.alpha) % 360 : null); if (hd != null) Hd.push(hd); };
+  const evn = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation';
+  window.addEventListener(evn, fn);
+  setTimeout(() => { window.removeEventListener(evn, fn);
+    if (kind === 'tilt') { if (!B.length) { m.textContent = NA; return; }
+      const tilt = Math.abs(B.reduce((p, q) => p + q, 0) / B.length); sensTargets().forEach(g => g.tilt = +tilt.toFixed(1)); save(); fillSetup(); m.textContent = `Tilt ${tilt.toFixed(1)}°.`; return; }
+    if (!Hd.length) { m.textContent = 'No compass reading: enter the azimuth by hand.'; return; }
+    const sx = Hd.reduce((p, q) => p + Math.sin(q * Math.PI / 180), 0), cx = Hd.reduce((p, q) => p + Math.cos(q * Math.PI / 180), 0);
+    const up = (Math.atan2(sx, cx) * 180 / Math.PI + 360) % 360, face = ((up + 180 + (num(S.site.decl) || 0)) % 360 + 360) % 360;
+    sensTargets().forEach(g => g.az = Math.round(face)); save(); fillSetup(); m.textContent = `Azimuth ${Math.round(face)}° (array faces opposite the way the phone's top points).`; }, 3000);
+}
+$('sensTilt').addEventListener('click', () => readSensor('tilt'));
+$('sensAz').addEventListener('click', () => readSensor('az'));
+async function pullWeather(quiet) {
+  const m = $('wxMsg'); if (!quiet) m.textContent = 'Fetching…'; const la = num(S.site.lat), lo = num(S.site.lon);
+  try {
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,relative_humidity_2m,wind_speed_10m&temperature_unit=fahrenheit&wind_speed_unit=mph`);
+    const j = await r.json(); S.wx.tF = Math.round(j.current.temperature_2m); S.wx.mph = Math.round(j.current.wind_speed_10m); S.wx.at = Date.now();
+    S.wx.pwcm = +gueymardPW((j.current.temperature_2m - 32) / 1.8, j.current.relative_humidity_2m).toFixed(2); S.wx.pwFetched = true;
+    let extra = '';
+    try { const q = await fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${la}&longitude=${lo}&current=aerosol_optical_depth`); const k = await q.json();
+      const a550 = k.current.aerosol_optical_depth; if (isFinite(a550)) { const a7 = +(a550 * Math.pow(700 / 550, -1.3)).toFixed(3); S.wx.haze = 'm' + a7; extra = ` Haze ${a7}.`; } } catch (e) {}
+    save(); fillSetup(); renderPower(); m.textContent = `Updated ${fmtT(Date.now())}: air ${S.wx.tF}°F, wind ${S.wx.mph} mph, water vapor ${S.wx.pwcm} cm.${extra} Refreshes every 15 minutes while this page is open.`;
+    if (!climHere()) { const ok = await fetchClimate(la, lo); if (ok) m.textContent += ' Month values saved for this site.'; climNote(); }
+    return true;
+  } catch (e) { if (!quiet) m.textContent = NA; return false; }
+}
+$('wx').addEventListener('click', () => pullWeather(false));
+// keep weather current: pull on open and every 15 minutes while the page is visible
+function autoWeather() { if (document.visibilityState === 'visible' && S.time.mode === 'now' && Date.now() - (S.wx.at || 0) > 14 * 60000) pullWeather(true); }
+setInterval(autoWeather, 60000); document.addEventListener('visibilitychange', autoWeather); setTimeout(autoWeather, 2500);
+$('lossDef').addEventListener('click', () => { S.loss = clone(DEF.loss); save(); fillSetup(); });
+$('cp').addEventListener('click', async () => { const t = JSON.stringify(S); $('io').value = t; try { await navigator.clipboard.writeText(t); $('ioMsg').textContent = 'Copied.'; } catch (e) { $('ioMsg').textContent = 'Select the text above and copy it.'; } });
+$('ld').addEventListener('click', () => { try { const L0 = JSON.parse($('io').value); S = merge(clone(DEF), L0); if (!L0.groups) S._v04 = true; migrate(); save(); fillSetup(); $('ioMsg').textContent = 'Loaded.'; } catch (e) { $('ioMsg').textContent = 'That text is not a setup.'; } });
+$('rs').addEventListener('click', () => { const keep = S.mods; S = clone(DEF); S.mods = keep; migrate(); save(); fillSetup(); $('meas').value = ''; $('ioMsg').textContent = 'Reset to the example (module list kept).'; });
+
+const ro = new ResizeObserver(() => { if (!$('check').hidden) renderPower(); }); ro.observe($('chart'));
+save(); renderPower();
+if (S.site.src !== 'phone GPS' && S.site.src !== 'entered by hand') getGPS(true);
+setInterval(() => { if (!$('check').hidden && S.time.mode === 'now') renderPower(); if (!$('str').hidden) updateStrings(); }, 30000);
+// Keep every open copy of the app in step. Another tab or the home-screen copy may save; take its newer setup.
+// A save from an old v0.4 page (no input rows) is refused and overwritten, so it cannot wipe the rows.
+function adopt(txt) {
+  let L0; try { L0 = JSON.parse(txt); } catch (e) { return; }
+  if (!L0 || !Array.isArray(L0.groups)) { save(); return; }
+  if ((L0._t || 0) <= (S._t || 0)) return;
+  S = merge(clone(DEF), L0); migrate();
+  try { fillSetup(); renderReadings(); renderPower(); if (!$('str').hidden) buildStrings(); } catch (e) {}
+}
+window.addEventListener('storage', e => { if (e.key === KEY && e.newValue) adopt(e.newValue); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { try { const t = localStorage.getItem(KEY); if (t) adopt(t); } catch (e) {} renderPower(); if (!$('str').hidden) updateStrings(); } });
+}
+
+</script>
+</body></html>
